@@ -1,1 +1,9 @@
-{"name":"Handy-Man London","short_name":"Handy-Man","start_url":"/","display":"standalone","background_color":"#fffdf8","theme_color":"#0b2440","icons":[]}
+{
+  "name": "Handy-Man London",
+  "short_name": "Handy-Man",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbfaf7",
+  "theme_color": "#13243a",
+  "icons": []
+}

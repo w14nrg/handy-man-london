@@ -1,0 +1,3 @@
+
+function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'no-store'}})}
+export async function onRequestGet({env}){const slots=[];const now=new Date();const booked=new Set();if(env.DB){const r=await env.DB.prepare("SELECT slot FROM bookings WHERE slot>=datetime('now') AND status IN ('reserved','confirmed')").all();(r.results||[]).forEach(x=>booked.add(x.slot))}for(let day=1;day<=18;day++){const d=new Date(now);d.setDate(d.getDate()+day);d.setHours(0,0,0,0);if(d.getDay()===0)continue;for(const hour of d.getDay()===6?[9,12]:[9,12,15]){const x=new Date(d);x.setHours(hour,0,0,0);const iso=x.toISOString();if(!booked.has(iso))slots.push({start:iso,durationMinutes:180})}}return json({slots})}

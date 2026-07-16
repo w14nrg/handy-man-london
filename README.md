@@ -1,48 +1,24 @@
-# Handy-Man London — GitHub Pages prototype
+# Handy-Man London v2
 
-A fast static local handyman website with:
+Complete static website plus Cloudflare Pages Functions for AI classification, live availability and booking storage.
 
-- 30 crawlable HTML pages
-- local service pages for Hammersmith, Fulham, Kensington and Chelsea
-- rule-based natural-language job predictor
-- job-specific estimator for time, labour, materials, travel and parking
-- IKEA / furniture assembly calculator
-- postcode validation using Postcodes.io
-- central pricing and job data in `assets/js/data.js`
-- sitemap, robots.txt, schema markup, privacy and estimate terms
-- optional secure Cloudflare Worker example for OpenAI classification
+## Public contact controls
+Phone, email and WhatsApp are intentionally blank in `assets/js/config.js`. Their buttons are hidden automatically. Add only the dedicated Handy-Man London details when available.
 
-## Before launch
+## Recommended deployment
+Connect this GitHub repository to Cloudflare Pages so the `/functions` endpoints run. GitHub Pages can preview the static site but cannot store bookings or protect an OpenAI API key.
 
-1. Replace the placeholder telephone, WhatsApp and email values in `assets/js/data.js` and the repeated contact links in generated HTML.
-2. Confirm the real pricing values in `assets/js/data.js`:
-   - first hour
-   - additional half hour
-   - half-day
-   - full-day
-   - urgent/evening multipliers
-   - materials handling policy
-   - VAT status
-3. Review every job time and material range against real working experience.
-4. Replace prototype parking bands with a maintained policy. Parking is an estimate, not a live bay tariff lookup.
-5. Add real business details, insurance wording, photographs, reviews and completed project case studies.
-6. Add a `CNAME` file containing `handy-man.london` after the domain is connected to GitHub Pages.
-7. Configure Search Console, Bing Webmaster Tools and analytics only after the privacy policy is updated.
+## Cloudflare bindings and secrets
+1. Create a D1 database and bind it as `DB`.
+2. Run `migrations/0001_bookings.sql`.
+3. Set secret `ADMIN_TOKEN`.
+4. Optional AI: set secret `OPENAI_API_KEY`.
+5. Optional AI model variable: `OPENAI_MODEL` (default `gpt-5-mini`).
 
-## Local preview
+The OpenAI key is read only by the server-side function and must never be added to browser JavaScript or committed to GitHub.
 
-Run from this folder:
+## Admin
+Open `/admin.html` and enter the `ADMIN_TOKEN` to view booking records. This page is not linked from the public navigation.
 
-```bash
-python -m http.server 8000
-```
-
-Then open `http://localhost:8000`.
-
-## GitHub Pages
-
-Upload the contents of this folder to the repository root. In GitHub, enable Pages from the main branch/root folder. Absolute URLs are designed for the final custom domain.
-
-## AI connection
-
-Do not put an OpenAI API key in the static site. `api/cloudflare-worker-example.js` shows a server-side endpoint that returns structured job classification only. The controlled JavaScript pricing engine remains responsible for all prices.
+## Domain
+`CNAME` is set to `handy-man.london`. If Cloudflare Pages is used, add the custom domain in Cloudflare and keep the repository as the source.
