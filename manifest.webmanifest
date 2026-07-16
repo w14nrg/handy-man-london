@@ -1,9 +1,10 @@
 {
   "name": "Handy-Man London",
   "short_name": "Handy-Man",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#fbfaf7",
   "theme_color": "#13243a",
-  "icons": []
+  "icons": [],
+  "scope": "./"
 }
