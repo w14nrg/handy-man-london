@@ -22,3 +22,4 @@ Open `/admin.html` and enter the `ADMIN_TOKEN` to view booking records. This pag
 
 ## Domain
 `CNAME` is set to `handy-man.london`. If Cloudflare Pages is used, add the custom domain in Cloudflare and keep the repository as the source.
+
