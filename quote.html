@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Your Itemised Handyman Quote | Handy-Man London</title>
-  <meta name="description" content="Review the itemised labour, products, consumables, travel and parking included in your Handy-Man London estimate.">
+  <meta name="description" content="Review the itemised work, selected products, assumptions and choose either a fixed-price booking or an estimated-price visit.">
   <meta name="robots" content="noindex,follow">
   <meta name="theme-color" content="#13243a">
   <link rel="manifest" href="manifest.webmanifest">
@@ -13,12 +13,23 @@
 <body>
 <header class="site-header"><div class="container header-inner"><a aria-label="Handy-Man London home" class="brand" href="index.html"><span class="brand-mark">H•M</span><span><strong>HANDY-MAN.LONDON</strong><small>Repairs, fitting and property maintenance</small></span></a><button aria-label="Open menu" class="menu-toggle" type="button">Menu</button><nav class="nav"><a href="ai-helper.html">AI Helper</a><a href="services.html">Services</a><a href="areas.html">Areas</a><a href="pricing.html">Prices</a><a class="nav-cta" href="booking.html">Book a visit</a></nav></div></header>
 <main>
-<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="index.html">Home</a> / <a href="ai-helper.html">AI Helper</a> / Quote</div><span class="eyebrow">Itemised visit quote</span><h1>Check every job and item before booking.</h1><p class="lead">The quote separates labour, consumables, selected products, supply handling, travel and parking. A fixed total is shown only when the information is complete enough to confirm online.</p></div></section>
+<section class="page-hero"><div class="container"><div class="breadcrumbs"><a href="index.html">Home</a> / <a href="ai-helper.html">AI Helper</a> / Quote</div><span class="eyebrow">Itemised visit quote</span><h1>Check the job, product and assumptions.</h1><p class="lead">Choose a fixed price only when you are confident the information is accurate. Choose an estimated range when existing conditions or product compatibility are uncertain.</p></div></section>
 <section class="section"><div class="container quote-shell">
   <article class="quote-card">
     <div class="quote-heading"><div><span class="eyebrow">Handy-Man London</span><h2>Your quote</h2><div class="quote-ref" id="quote-reference"></div></div><span class="quote-status" id="quote-status">Guide estimate</span></div>
-    <div class="quote-section"><h2>Jobs and products</h2><div id="quote-jobs"><p class="muted">No prepared quote was found in this browser.</p></div></div>
+    <div class="quote-section"><h2>Jobs and selected products</h2><div id="quote-jobs"><p class="muted">No prepared quote was found in this browser.</p></div></div>
     <div class="quote-section"><h2>Visit details</h2><div class="summary-list" id="quote-details"></div></div>
+    <div class="quote-section"><h2>Choose how to proceed</h2><div class="quote-route-grid" id="quote-routes">
+      <button class="quote-route" data-route="fixed" id="route-fixed" type="button"><span class="route-kicker">Option 1</span><strong>Fixed-price booking</strong><small>Pay the exact quoted total. Available only when the scope, item and assumptions are sufficiently confirmed.</small></button>
+      <button class="quote-route" data-route="estimate" id="route-estimate" type="button"><span class="route-kicker">Option 2</span><strong>Estimated-price visit</strong><small>Pay £75 for attendance and assessment. It is credited towards the work if you proceed.</small></button>
+    </div><p class="small-print" id="fixed-unavailable"></p></div>
+    <div class="quote-section hidden" id="quote-confirmations">
+      <h2>Confirm before continuing</h2>
+      <label class="legal-check hidden" id="accuracy-check-wrap"><input id="confirm-accuracy" type="checkbox"> <span>I confirm that the measurements, product details, photographs and answers I supplied are accurate and complete to the best of my knowledge.</span></label>
+      <label class="legal-check"><input id="confirm-attendance" type="checkbox"> <span id="attendance-check-text">I understand the attendance and assessment terms shown below.</span></label>
+      <label class="legal-check"><input id="confirm-terms" type="checkbox"> <span>I have read and agree to the <a href="terms.html" target="_blank" rel="noopener">estimate and booking terms</a>.</span></label>
+      <div class="notice" id="route-legal-summary"></div>
+    </div>
     <div class="quote-section"><div class="notice" id="quote-notice">Complete the AI helper to prepare an itemised quote.</div></div>
   </article>
   <aside class="quote-side">
@@ -29,7 +40,7 @@
       <button class="btn btn-accent" id="quote-pay" type="button" hidden>Pay securely</button>
       <a class="btn btn-secondary" href="ai-helper.html">Change the job</a>
     </div>
-    <p class="payment-note" id="payment-note">Online payment appears only after the quote is fixed and secure payment has been activated.</p>
+    <p class="payment-note" id="payment-note">Choose a quote option and accept the terms before continuing.</p>
   </aside>
 </div></section>
 </main>

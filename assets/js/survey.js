@@ -95,7 +95,7 @@
     $("#survey-form").addEventListener("submit", submitTurn);
     $("#survey-restart").addEventListener("click", () => reset(true));
     $("#survey-add-job").addEventListener("click", startAddJob);
-    $("#survey-book").addEventListener("click", saveForBooking);
+    $("#survey-book").addEventListener("click", saveForQuote);
     $("#survey-quote")?.addEventListener("click", saveForQuote);
 
     const params = new URLSearchParams(location.search);
@@ -362,9 +362,14 @@
       label = selectedOption[1];
     }
 
+    if (question.scope === "material" && question.id === "productUrl") {
+      await readProductLink(raw, question);
+      return;
+    }
+
     const next = state.queue[state.questionIndex + 1] || null;
     const currentJob =
-      question.scope === "job"
+      question.scope === "job" || question.scope === "material"
         ? state.jobs.find((job) => job.id === question.jobId)
         : null;
 
@@ -673,13 +678,11 @@
       if (!job) continue;
       row.materials = row.materials || {};
 
-      for (const key of job.questions || []) {
-        if (skipPerJob.has(key)) continue;
-        if (row.answers[key] !== undefined) continue;
-
+      const addJobQuestion = (key) => {
+        if (skipPerJob.has(key)) return;
+        if (row.answers[key] !== undefined) return;
         const definition = QUESTIONS[key];
-        if (!definition) continue;
-
+        if (!definition) return;
         queue.push({
           id: key,
           scope: "job",
@@ -691,9 +694,30 @@
           max: definition.max,
           placeholder: key === "quantity" ? "Enter a number" : ""
         });
+      };
+
+      const applianceFlow = (job.questions || []).includes("applianceAction");
+      if (applianceFlow && row.answers.applianceAction === undefined) {
+        addJobQuestion("applianceAction");
+        continue;
       }
 
-      queue.push(...buildMaterialQuestions(row, job));
+      if (applianceFlow && needsMainItem(job, row)) {
+        const materialQuestions = buildMaterialQuestions(row, job);
+        if (materialQuestions.length) {
+          queue.push(...materialQuestions);
+          continue;
+        }
+      }
+
+      for (const key of job.questions || []) {
+        if (key === "applianceAction") continue;
+        addJobQuestion(key);
+      }
+
+      if (!applianceFlow) {
+        queue.push(...buildMaterialQuestions(row, job));
+      }
     }
 
     for (const commonQuestion of commonQuestions) {
@@ -707,15 +731,17 @@
     state.current = queue[0] || null;
   }
 
-  function needsMainItem(job) {
+  function needsMainItem(job, row = null) {
+    if (job.requiresProduct && row?.answers?.applianceAction === "disconnect") return false;
     return Boolean(
+      job.requiresProduct ||
       (job.questions || []).includes("supply") ||
       Number(job.suppliedItemHigh || 0) > 0
     );
   }
 
   function buildMaterialQuestions(row, job) {
-    if (!needsMainItem(job)) return [];
+    if (!needsMainItem(job, row)) return [];
 
     const material = row.materials || (row.materials = {});
     const questions = [];
@@ -734,83 +760,152 @@
 
     add(
       "source",
-      "How will the main item be supplied?",
+      "Do you already have the item, or would you like to send a link to the item you want?",
       "choice",
       [
         ["owned", "I already have the item"],
-        ["customer_selected", "I have chosen it and will buy it"],
-        ["business_exact", "Please supply the exact item I choose"],
-        ["business_choose", "Please help choose and supply it"]
+        ["product_link", "I’ll send a product link"]
       ]
     );
 
     if (!material.source) return questions;
 
-    if (["owned", "customer_selected", "business_exact"].includes(material.source)) {
+    if (material.source === "owned") {
       add(
         "productName",
         "What is the product name, model or product code?",
         "text",
         null,
-        "For example: Grohe Start Edge basin mixer"
+        "For example: Bosch WAN28258GB or Grohe Start Edge"
       );
+      if (!material.productName) return questions;
+    }
+
+    if (material.source === "product_link") {
       add(
         "productUrl",
-        "Paste the product link, or type skip if you do not have one",
+        "Paste the retailer link to the exact item you want",
         "url",
         null,
-        "https://... or skip"
+        "https://..."
       );
-    }
+      if (!material.productUrl || !material.productName || !Number(material.unitPrice)) {
+        return questions;
+      }
 
-    if (material.source === "business_exact") {
       add(
-        "unitPrice",
-        "What is the current item price in pounds?",
-        "currency",
-        null,
-        "For example: 89.99"
-      );
-      add(
-        "delivery",
-        "What is the delivery charge in pounds? Type 0 if delivery is free",
-        "currency",
-        null,
-        "For example: 6.99"
-      );
-    }
-
-    if (material.source === "business_choose") {
-      add(
-        "preference",
-        "What finish, colour, size or features would you prefer?",
-        "text",
-        null,
-        "Describe the style and features"
-      );
-      add(
-        "budget",
-        "What is your approximate budget for the item in pounds?",
-        "currency",
-        null,
-        "For example: 100"
-      );
-    }
-
-    if (["owned", "customer_selected", "business_exact"].includes(material.source)) {
-      add(
-        "compatibility",
-        "Has the item been checked as suitable for the existing fitting and location?",
+        "productConfirmed",
+        `I found “${material.productName}”${material.retailer ? ` from ${material.retailer}` : ""} at £${formatMoney(material.unitPrice)}. Is this the correct item and displayed price?`,
         "choice",
         [
-          ["confirmed", "Yes, it is suitable"],
-          ["review", "Please check it before confirming"],
-          ["unknown", "I am not sure"]
+          ["yes", "Yes, that is correct"],
+          ["no", "No, I’ll send another link"]
         ]
       );
+      if (material.productConfirmed !== "yes") return questions;
     }
 
+    add(
+      "compatibility",
+      "Are you confident this exact item is suitable for the existing fitting, measurements and location?",
+      "choice",
+      [
+        ["confirmed", "Yes, I have checked"],
+        ["review", "I am not completely certain"]
+      ]
+    );
+
     return questions;
+  }
+
+  async function readProductLink(raw, question) {
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(String(raw).trim());
+      if (!/^https?:$/.test(parsedUrl.protocol)) throw new Error("Invalid protocol");
+    } catch {
+      assistant("Please paste the full retailer link, starting with https://");
+      setQuestionInput(question);
+      return;
+    }
+
+    setStatus("Reading the product page…");
+    const row = state.jobs.find((job) => job.id === question.jobId);
+    if (!row) return;
+    row.materials = row.materials || {};
+
+    try {
+      const product = await api({
+        action: "product",
+        url: parsedUrl.href,
+        session: state.session
+      });
+
+      if (!product?.ok || !product.name || !Number(product.price)) {
+        assistant(
+          "I could not reliably read both the product and its current price from that page. Please send a different retailer link for the same item."
+        );
+        setQuestionInput(question);
+        return;
+      }
+
+      Object.assign(row.materials, {
+        productUrl: product.url || parsedUrl.href,
+        productName: product.name,
+        retailer: product.retailer || parsedUrl.hostname.replace(/^www\./, ""),
+        unitPrice: Number(product.price),
+        currency: product.currency || "GBP",
+        delivery: Number(product.delivery || 0),
+        sku: product.sku || "",
+        model: product.model || "",
+        image: product.image || "",
+        availability: product.availability || "",
+        productCheckedAt: product.checkedAt || new Date().toISOString()
+      });
+      delete row.materials.productConfirmed;
+      delete row.materials.productConfirmedLabel;
+
+      const code = row.materials.model || row.materials.sku;
+      const detail = [
+        `I found “${row.materials.productName}”`,
+        row.materials.retailer ? `from ${row.materials.retailer}` : "",
+        code ? `(code ${code})` : "",
+        `at £${formatMoney(row.materials.unitPrice)}.`
+      ].filter(Boolean).join(" ");
+      assistant(`${detail} Please confirm that this is the correct item and displayed price.`);
+
+      prepareQueue();
+      state.stage = "questions";
+      askCurrent();
+      updateSummary();
+      setMode("Live product page checked");
+    } catch (error) {
+      console.error(error);
+      assistant(
+        "I could not read that retailer page. Please send another product link. Some retailers block automatic product checks."
+      );
+      setQuestionInput(question);
+    }
+  }
+
+  function clearLinkedProduct(material) {
+    [
+      "productUrl",
+      "productName",
+      "retailer",
+      "unitPrice",
+      "currency",
+      "delivery",
+      "sku",
+      "model",
+      "image",
+      "availability",
+      "productCheckedAt",
+      "productConfirmed",
+      "productConfirmedLabel",
+      "compatibility",
+      "compatibilityLabel"
+    ].forEach((key) => delete material[key]);
   }
 
   function personalise(label, jobName, key) {
@@ -834,14 +929,21 @@
       const row = state.jobs.find((job) => job.id === question.jobId);
       if (!row) return;
       row.materials = row.materials || {};
-      let stored = value;
-      if (["unitPrice", "delivery", "budget"].includes(question.id)) {
-        stored = parseMoney(value);
+
+      if (question.id === "source" && row.materials.source !== value) {
+        clearLinkedProduct(row.materials);
+        delete row.materials.productName;
+        delete row.materials.productNameLabel;
       }
-      if (question.id === "productUrl" && /^(skip|none|no link)$/i.test(String(value))) {
-        stored = "";
+
+      if (question.id === "productConfirmed" && value === "no") {
+        clearLinkedProduct(row.materials);
+        row.materials.source = "product_link";
+        row.materials.sourceLabel = "I’ll send a product link";
+        return;
       }
-      row.materials[question.id] = stored;
+
+      row.materials[question.id] = value;
       row.materials[`${question.id}Label`] = label;
       return;
     }
@@ -991,6 +1093,11 @@
       if (answers.ceiling === "high") jobMinutes *= 1.35;
       if (answers.ceiling === "fragile") jobMinutes *= 1.25;
       if (answers.wallFix === "yes") jobMinutes += 20 * row.qty;
+      if (answers.applianceType === "integrated") jobMinutes += 70 * row.qty;
+      if (answers.applianceAction === "replace") jobMinutes += 20 * row.qty;
+      if (answers.applianceAction === "install") jobMinutes += 15 * row.qty;
+      if (answers.deliveryPosition === "inside") jobMinutes += 20 * row.qty;
+      if (["not_delivered", "unknown"].includes(answers.deliveryPosition)) fixedReady = false;
 
       if (answers.disposal === "yes") {
         jobMinutes += 20;
@@ -1037,11 +1144,11 @@
         fixedReady = false;
       }
 
-      if (needsMainItem(job)) {
+      if (needsMainItem(job, row)) {
         const source = material.source;
         if (!source) fixedReady = false;
 
-        if (source === "owned" || source === "customer_selected") {
+        if (source === "owned") {
           if (!material.productName || material.compatibility !== "confirmed") {
             fixedReady = false;
           }
@@ -1049,20 +1156,27 @@
             jobId: row.id,
             source,
             name: material.productName || "Customer-supplied item",
-            url: material.productUrl || "",
+            url: "",
             low: 0,
             high: 0,
-            note: source === "owned" ? "Already owned by customer" : "Customer will purchase separately"
+            note: "Already owned by customer"
           });
-        } else if (source === "business_exact") {
+        } else if (source === "product_link") {
           const itemPrice = Number(material.unitPrice || 0) * row.qty;
           const delivery = Number(material.delivery || 0);
           const handling = roundMoney(
             (itemPrice + delivery) * Number(CONFIG.materialHandlingPercent || 0) / 100
           );
-          if (!material.productName || itemPrice <= 0 || material.compatibility !== "confirmed") {
+
+          if (
+            !material.productName ||
+            itemPrice <= 0 ||
+            material.productConfirmed !== "yes" ||
+            material.compatibility !== "confirmed"
+          ) {
             fixedReady = false;
           }
+
           suppliedItemsLow += itemPrice;
           suppliedItemsHigh += itemPrice;
           deliveryLow += delivery;
@@ -1072,37 +1186,19 @@
           materialLines.push({
             jobId: row.id,
             source,
-            name: material.productName || "Specified item",
+            name: material.productName || "Selected item",
             url: material.productUrl || "",
             low: itemPrice,
             high: itemPrice,
             delivery,
             handling,
-            note: "Supplied by Handy-Man London"
+            note: `Selected by customer from ${material.retailer || "retailer link"}`
           });
-        } else if (source === "business_choose") {
-          const low = Number(job.suppliedItemLow || 0) * row.qty;
-          const high = Number(job.suppliedItemHigh || 0) * row.qty;
-          const handlingRate = Number(CONFIG.materialHandlingPercent || 0) / 100;
-          suppliedItemsLow += low;
-          suppliedItemsHigh += high;
-          handlingLow += roundMoney(low * handlingRate);
-          handlingHigh += roundMoney(high * handlingRate);
-          fixedReady = false;
-          materialLines.push({
-            jobId: row.id,
-            source,
-            name: material.preference || "Item selection required",
-            url: "",
-            low,
-            high,
-            note: material.budget ? `Budget around £${formatMoney(material.budget)}` : "Selection required before fixed quote"
-          });
-        } else if (source !== "not_required") {
+        } else {
           fixedReady = false;
         }
 
-        if (["review", "unknown"].includes(material.compatibility)) {
+        if (material.compatibility === "review") {
           review = true;
           fixedReady = false;
         }
@@ -1179,9 +1275,9 @@
 
   function travelCost(rawPostcode) {
     const match = String(rawPostcode || "")
+      .trim()
       .toUpperCase()
-      .replace(/\s/g, "")
-      .match(/^(SW\d{1,2}|NW\d{1,2}|W\d{1,2})/);
+      .match(/^(SW\d{1,2}|NW\d{1,2}|W\d{1,2})(?=\s|[A-Z]|$)/);
 
     if (!match) return 25;
 
@@ -1252,12 +1348,12 @@
 
     const estimate = state.estimate;
     const box = $("#live-estimate");
-    const quoteButton = $("#survey-quote");
+    const quoteButton = $("#survey-book");
 
     if (!estimate) {
       box.className = "live-estimate";
       box.innerHTML = "<small>Guide estimate</small><strong>Not calculated yet</strong><span>Complete the questions to build the estimate.</span>";
-      if (quoteButton) quoteButton.textContent = "Review quote";
+      if (quoteButton) quoteButton.textContent = "Review price and choose booking type";
       return;
     }
 
@@ -1291,17 +1387,14 @@
       </div>`;
 
     if (quoteButton) {
-      quoteButton.textContent = estimate.fixedReady ? "Review fixed quote" : "Review itemised estimate";
+      quoteButton.textContent = estimate.fixedReady ? "Choose fixed or estimated price" : "Review estimate and book assessment";
     }
   }
 
   function materialSummary(material) {
     const labels = {
       owned: "Customer already has the item",
-      customer_selected: "Customer-selected item",
-      business_exact: "Exact item to be supplied",
-      business_choose: "Item selection required",
-      not_required: "No main item needed"
+      product_link: "Selected from customer product link"
     };
     const base = labels[material.source] || "";
     return [base, material.productName || material.preference || ""].filter(Boolean).join(" · ");
