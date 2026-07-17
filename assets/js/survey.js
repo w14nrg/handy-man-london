@@ -253,10 +253,9 @@
         : [];
       state.stage = interrupt ? "clarify-interrupt" : "clarify-primary";
 
-      assistant(
-        result.assistantMessage ||
-          "Of course. I just need a little more information."
-      );
+      if (result?.status === "service_limit" && result.assistantMessage) {
+        assistant(result.assistantMessage);
+      }
       setPrompt(state.pendingQuestion, "Type your answer");
       renderTextOptions(state.pendingOptions);
       setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
@@ -269,12 +268,7 @@
     if (result && Array.isArray(result.jobs)) {
       found = result.jobs
         .filter((item) => JOBS[item.id])
-        .map((item) => ({
-          id: item.id,
-          qty: clampQty(item.quantity),
-          answers: {},
-          materials: {}
-        }));
+        .map((item) => jobFromAiItem(item));
     }
 
     if (!found.length && !state.aiOnline) {
@@ -313,6 +307,10 @@
       .filter(Boolean)
       .join(" | ");
 
+    if (found.length === 1) {
+      applyTextPrefill(found[0], combinedDescription);
+    }
+
     clearPending();
 
     if (append) {
@@ -324,11 +322,15 @@
       state.description = combinedDescription;
     }
 
+    await hydrateCapturedProductLinks();
+
+    const addedNames = found
+      .map((row) => JOBS[row.id]?.name)
+      .filter(Boolean);
     assistant(
-      result?.assistantMessage ||
-        `I have added ${
-          found.length === 1 ? "that job" : "those jobs"
-        }. I will now ask the details needed for the estimate.`
+      addedNames.length === 1
+        ? `I’ve added “${addedNames[0]}” and kept the details you already supplied.`
+        : `I’ve added ${addedNames.length} jobs and kept the details you already supplied.`
     );
 
     if (result?.status === "unsafe") {
@@ -363,7 +365,11 @@
     }
 
     if (question.scope === "material" && question.id === "productUrl") {
-      await readProductLink(raw, question);
+      const directUrl = urlsFromText(raw).pop() || "";
+      const rememberedUrl = /(?:already|just|previously)\s+(?:sent|shared|pasted)|sent\s+(?:it|the link)/i.test(raw)
+        ? latestUrl()
+        : "";
+      await readProductLink(directUrl || rememberedUrl || raw, question);
       return;
     }
 
@@ -435,10 +441,6 @@
         : [];
       state.stage = "clarify-interrupt";
 
-      assistant(
-        result.assistantMessage ||
-          "Of course. I just need one detail before I add that job."
-      );
       setPrompt(state.pendingQuestion, "Type your answer");
       renderTextOptions(state.pendingOptions);
       setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
@@ -448,20 +450,14 @@
     if (result?.status === "new_job_ready") {
       const newJobs = (result.jobs || [])
         .filter((item) => JOBS[item.id])
-        .map((item) => ({
-          id: item.id,
-          qty: clampQty(item.quantity),
-          answers: {},
-          materials: {}
-        }));
+        .map((item) => jobFromAiItem(item));
 
       if (newJobs.length) {
+        if (newJobs.length === 1) applyTextPrefill(newJobs[0], raw);
         mergeJobs(newJobs);
         state.description += (state.description ? " | " : "") + raw;
-        assistant(
-          result.assistantMessage ||
-            "I have added that additional job to the same visit."
-        );
+        await hydrateCapturedProductLinks();
+        assistant("I’ve added that additional job to the same visit.");
         prepareQueue();
         state.stage = "questions";
         askCurrent();
@@ -504,10 +500,6 @@
     }
 
     if (result?.status === "clarify") {
-      assistant(
-        result.assistantMessage ||
-          "I just need that answer a little more clearly before I continue."
-      );
       assistant(result.nextQuestionText || question.label);
       setQuestionInput(question);
       if (result.clarificationOptions?.length) {
@@ -537,9 +529,27 @@
 
     if (result?.normalizedValue) {
       value = result.normalizedValue;
+      const normalizedOption = (question.options || []).find(
+        ([optionValue]) => optionValue === value
+      );
+      if (normalizedOption) label = normalizedOption[1];
     }
 
     storeAnswer(question, value, label);
+
+    if (
+      question.scope === "material" &&
+      question.id === "source" &&
+      value === "product_link"
+    ) {
+      const row = state.jobs.find((job) => job.id === question.jobId);
+      const rememberedUrl = latestUrl();
+      if (row && rememberedUrl && !row.materials?.productUrl) {
+        row.materials = row.materials || {};
+        row.materials.productUrl = rememberedUrl;
+        await hydrateCapturedProductLinks();
+      }
+    }
 
     if (question.id === "moreJobs" && value === "yes") {
       assistant(
@@ -552,8 +562,6 @@
       updateSummary();
       return;
     }
-
-    if (result?.assistantMessage) assistant(result.assistantMessage);
 
     prepareQueue();
     state.stage = "questions";
@@ -574,9 +582,196 @@
       id: job.id,
       name: job.name,
       aliases: Array.isArray(job.aliases) ? job.aliases : [],
+      questions: Array.isArray(job.questions) ? job.questions : [],
+      requiresProduct: Boolean(job.requiresProduct),
       electrical: Boolean(job.electrical),
       specialistReview: Boolean(job.specialistReview)
     }));
+  }
+
+  function sameMessage(left, right) {
+    const normalise = (value) =>
+      String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    const a = normalise(left);
+    const b = normalise(right);
+    return Boolean(a && b && a === b);
+  }
+
+  function capturedPairs(value, allowedKeys) {
+    const output = {};
+    const allowed = new Set(allowedKeys || []);
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const key = String(item?.key || "").trim();
+        const captured = String(item?.value ?? "").trim();
+        if (key && captured && allowed.has(key)) output[key] = captured;
+      }
+      return output;
+    }
+
+    if (value && typeof value === "object") {
+      for (const [key, captured] of Object.entries(value)) {
+        if (allowed.has(key) && String(captured ?? "").trim()) {
+          output[key] = String(captured).trim();
+        }
+      }
+    }
+
+    return output;
+  }
+
+  function jobFromAiItem(item) {
+    const job = JOBS[item.id] || {};
+    const qty = clampQty(item.quantity);
+    const answers = capturedPairs(item.answers, job.questions || []);
+    const materials = capturedPairs(item.materials, [
+      "source",
+      "productUrl",
+      "productName"
+    ]);
+
+    if (item.quantityConfirmed) answers.quantity = String(qty);
+
+    if (materials.source === "customer") materials.source = "owned";
+    if (["business", "advice"].includes(materials.source)) {
+      materials.source = "product_link";
+    }
+
+    return {
+      id: item.id,
+      qty,
+      answers,
+      materials
+    };
+  }
+
+  function urlsFromText(text) {
+    return (String(text || "").match(/https?:\/\/[^\s<>"']+/gi) || [])
+      .map((url) => url.replace(/[),.;]+$/g, ""));
+  }
+
+  function latestUrl() {
+    const urls = urlsFromText([
+      state.description,
+      state.pendingDescription,
+      ...state.pendingClarifications,
+      ...state.history
+    ].join(" "));
+    return urls.length ? urls[urls.length - 1] : "";
+  }
+
+  function applyTextPrefill(row, text) {
+    const job = JOBS[row.id] || {};
+    const lower = String(text || "").toLowerCase();
+    row.answers = row.answers || {};
+    row.materials = row.materials || {};
+
+    const urls = urlsFromText(text);
+    if (urls.length) {
+      row.materials.source = "product_link";
+      row.materials.productUrl = urls[urls.length - 1];
+    } else if (
+      /(?:send|paste|provide|share)(?:\s+me)?(?:\s+a)?\s+(?:retailer\s+|product\s+)?link/.test(lower) ||
+      /(?:i(?:'|’)ll|i will)\s+send.*link/.test(lower)
+    ) {
+      row.materials.source = "product_link";
+    } else if (
+      /(?:i already have|i have already got|already bought|already purchased|have the new)/.test(lower)
+    ) {
+      row.materials.source = "owned";
+    }
+
+    if ((job.questions || []).includes("quantity") && row.answers.quantity === undefined) {
+      if (/\b(?:a|an|one|1)\b/.test(lower)) {
+        row.answers.quantity = "1";
+        row.qty = 1;
+      }
+    }
+
+    if ((job.questions || []).includes("disposal") && row.answers.disposal === undefined) {
+      if (/\b(?:do not|don't|dont|no)\s+(?:remove|dispose|take away)/.test(lower)) {
+        row.answers.disposal = "no";
+      } else if (
+        /\b(?:remove|dispose(?:\s+of)?|take away|clear away)\b/.test(lower) &&
+        /\b(?:old|existing|current|toilet|appliance|machine|item)\b/.test(lower)
+      ) {
+        row.answers.disposal = "yes";
+      }
+    }
+
+    if ((job.questions || []).includes("applianceAction") && row.answers.applianceAction === undefined) {
+      if (/\b(?:replace|replacing|replacement)\b/.test(lower)) {
+        row.answers.applianceAction = "replace";
+      } else if (/\bdisconnect(?:ion)?(?:\s+only)?\b/.test(lower)) {
+        row.answers.applianceAction = "disconnect";
+      } else if (/\b(?:install|fit|connect)\b/.test(lower)) {
+        row.answers.applianceAction = "install";
+      }
+    }
+  }
+
+  function applyProductToRow(row, product, fallbackUrl) {
+    row.materials = row.materials || {};
+    Object.assign(row.materials, {
+      source: "product_link",
+      productUrl: product.url || fallbackUrl,
+      productName: product.name,
+      retailer: product.retailer || new URL(fallbackUrl).hostname.replace(/^www\./, ""),
+      unitPrice: Number(product.price),
+      currency: product.currency || "GBP",
+      delivery: Number(product.delivery || 0),
+      sku: product.sku || "",
+      model: product.model || "",
+      image: product.image || "",
+      availability: product.availability || "",
+      productCheckedAt: product.checkedAt || new Date().toISOString()
+    });
+    delete row.materials.productConfirmed;
+    delete row.materials.productConfirmedLabel;
+  }
+
+  async function fetchProduct(url) {
+    const product = await api({
+      action: "product",
+      url,
+      session: state.session
+    });
+
+    if (!product?.ok || !product.name || !Number(product.price)) {
+      throw new Error("Product details could not be read");
+    }
+
+    return product;
+  }
+
+  async function hydrateCapturedProductLinks() {
+    for (const row of state.jobs) {
+      const material = row.materials || (row.materials = {});
+      if (
+        material.source !== "product_link" ||
+        !material.productUrl ||
+        (material.productName && Number(material.unitPrice))
+      ) {
+        continue;
+      }
+
+      try {
+        const product = await fetchProduct(material.productUrl);
+        applyProductToRow(row, product, material.productUrl);
+      } catch (error) {
+        console.error(error);
+        delete material.productUrl;
+        delete material.productName;
+        delete material.unitPrice;
+        assistant(
+          "I could not reliably read that retailer page. Please paste another link for the same item when asked."
+        );
+      }
+    }
   }
 
   function restoreCurrentPrompt(interrupt) {
@@ -618,7 +813,11 @@
       const existing = state.jobs.find((job) => job.id === row.id);
       if (existing) {
         existing.qty += row.qty;
-        existing.materials = existing.materials || {};
+        existing.answers = Object.assign(existing.answers || {}, row.answers || {});
+        existing.materials = Object.assign(
+          existing.materials || {},
+          row.materials || {}
+        );
       } else {
         row.materials = row.materials || {};
         state.jobs.push(row);
@@ -676,6 +875,7 @@
     for (const row of state.jobs) {
       const job = JOBS[row.id];
       if (!job) continue;
+      row.answers = row.answers || {};
       row.materials = row.materials || {};
 
       const addJobQuestion = (key) => {
@@ -696,27 +896,28 @@
         });
       };
 
-      const applianceFlow = (job.questions || []).includes("applianceAction");
+      const keys = job.questions || [];
+      const applianceFlow = keys.includes("applianceAction");
+
       if (applianceFlow && row.answers.applianceAction === undefined) {
         addJobQuestion("applianceAction");
         continue;
       }
 
-      if (applianceFlow && needsMainItem(job, row)) {
-        const materialQuestions = buildMaterialQuestions(row, job);
-        if (materialQuestions.length) {
-          queue.push(...materialQuestions);
-          continue;
-        }
+      if (keys.includes("quantity") && row.answers.quantity === undefined) {
+        addJobQuestion("quantity");
+        continue;
       }
 
-      for (const key of job.questions || []) {
-        if (key === "applianceAction") continue;
+      const materialQuestions = buildMaterialQuestions(row, job);
+      if (materialQuestions.length) {
+        queue.push(...materialQuestions);
+        continue;
+      }
+
+      for (const key of keys) {
+        if (key === "applianceAction" || key === "quantity") continue;
         addJobQuestion(key);
-      }
-
-      if (!applianceFlow) {
-        queue.push(...buildMaterialQuestions(row, job));
       }
     }
 
@@ -835,44 +1036,8 @@
     row.materials = row.materials || {};
 
     try {
-      const product = await api({
-        action: "product",
-        url: parsedUrl.href,
-        session: state.session
-      });
-
-      if (!product?.ok || !product.name || !Number(product.price)) {
-        assistant(
-          "I could not reliably read both the product and its current price from that page. Please send a different retailer link for the same item."
-        );
-        setQuestionInput(question);
-        return;
-      }
-
-      Object.assign(row.materials, {
-        productUrl: product.url || parsedUrl.href,
-        productName: product.name,
-        retailer: product.retailer || parsedUrl.hostname.replace(/^www\./, ""),
-        unitPrice: Number(product.price),
-        currency: product.currency || "GBP",
-        delivery: Number(product.delivery || 0),
-        sku: product.sku || "",
-        model: product.model || "",
-        image: product.image || "",
-        availability: product.availability || "",
-        productCheckedAt: product.checkedAt || new Date().toISOString()
-      });
-      delete row.materials.productConfirmed;
-      delete row.materials.productConfirmedLabel;
-
-      const code = row.materials.model || row.materials.sku;
-      const detail = [
-        `I found “${row.materials.productName}”`,
-        row.materials.retailer ? `from ${row.materials.retailer}` : "",
-        code ? `(code ${code})` : "",
-        `at £${formatMoney(row.materials.unitPrice)}.`
-      ].filter(Boolean).join(" ");
-      assistant(`${detail} Please confirm that this is the correct item and displayed price.`);
+      const product = await fetchProduct(parsedUrl.href);
+      applyProductToRow(row, product, parsedUrl.href);
 
       prepareQueue();
       state.stage = "questions";
@@ -882,7 +1047,7 @@
     } catch (error) {
       console.error(error);
       assistant(
-        "I could not read that retailer page. Please send another product link. Some retailers block automatic product checks."
+        "I could not reliably read the product name and current price from that page. Please send another retailer link for the same item."
       );
       setQuestionInput(question);
     }
