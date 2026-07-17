@@ -1,21 +1,1485 @@
-(()=>{const e=window.HML_JOBS||{},n=window.HML_QUESTIONS||{},t=window.HML_CONFIG||{},i=window.HML_SITE_BASE||"",o=e=>document.querySelector(e),s="I’m only here to help with Handy-Man London jobs and estimates. Tell me what needs repairing, fitting, assembling or replacing at the property.";function a(){return{stage:"description",description:"",pendingDescription:"",pendingAppend:!1,pendingClarifications:[],pendingQuestion:"",pendingOptions:[],jobs:[],queue:[],questionIndex:0,current:null,common:{},estimate:null,aiOnline:null,session:crypto.randomUUID?crypto.randomUUID():String(Date.now()),history:[]}}let r=a();const l=new Set(["access","parking","urgency"]),d=[{id:"moreJobs",scope:"common",label:"Is there anything else you would like done during the same visit?",options:[["no","No, that is everything"],["yes","Yes, add another job"]]},{id:"postcode",scope:"common",label:"What is the postcode for the job?",type:"text",placeholder:"For example: SW6 4XX"},{id:"access",scope:"common",label:"How will access to the property work?",options:[["present","I will be present"],["tenant","Tenant access"],["concierge","Concierge or keys"],["vacant","Vacant property"],["unknown","Not sure yet"]]},{id:"parking",scope:"common",label:"What parking is available near the property?",options:[["private","Private space"],["permit","Visitor permit"],["paid","Paid street parking"],["loading","Loading nearby"],["unknown","Not sure"]]},{id:"urgency",scope:"common",label:"When would you like the work completed?",options:[["standard","I am flexible"],["soon","Within the next few days"],["urgent","Urgent review"]]}];function c(e,n){const t=String(n||"").trim();t&&(r.history.push(`${e}: ${t}`),r.history=r.history.slice(-20))}async function u(n){n.preventDefault();const t=o("#survey-input"),i=t.value.trim();if(i){t.value="",A(!0),function(e){const n=document.createElement("div");n.className="chat-bubble user",n.innerHTML=`<p>${N(C(e))}</p>`,o("#survey-chat").appendChild(n),c("Customer",C(e)),T()}(i);try{"clarify-primary"===r.stage?await p(r.pendingDescription,r.pendingAppend,i,!1):"clarify-interrupt"===r.stage?await p(r.pendingDescription,!0,i,!0):"description"===r.stage||"addJob"===r.stage?await p(i,"addJob"===r.stage,"",!1):"questions"===r.stage&&await async function(n){const t=r.current;if(!t)return;let i=n,o=n;const a=(t.options||[]).find(([e,t])=>n===e||n.toLowerCase()===t.toLowerCase());a&&(i=a[0],o=a[1]);const l=r.queue[r.questionIndex+1]||null,d="job"===t.scope?r.jobs.find(e=>e.id===t.jobId):null;let c=null;try{c=await O({action:"turn",description:r.description,jobs:r.jobs.map(e=>({id:e.id,quantity:e.qty,answers:e.answers})),currentJob:d?{id:d.id,name:e[d.id]?.name||d.id}:null,question:{id:t.id,label:t.label,options:t.options||[]},answer:o,nextQuestion:l?{id:l.id,label:l.label,options:l.options||[]}:null,catalogue:m(),history:r.history,session:r.session}),r.aiOnline=!0}catch(e){console.error(e),r.aiOnline=!1}if("meta"===c?.status||"off_topic"===c?.status)return x(c.assistantMessage||s),x(c.nextQuestionText||t.label),v(t),void H(r.aiOnline?"Live AI connected":"Guided survey mode");if("new_job_clarify"===c?.status)return r.pendingDescription=n,r.pendingAppend=!0,r.pendingClarifications=[],r.pendingQuestion=c.clarificationQuestion||"Could you tell me a little more about that additional job?",r.pendingOptions=Array.isArray(c.clarificationOptions)?c.clarificationOptions:[],r.stage="clarify-interrupt",x(c.assistantMessage||"Of course. I just need one detail before I add that job."),k(r.pendingQuestion,"Type your answer"),j(r.pendingOptions),void H(r.aiOnline?"Live AI connected":"Guided survey mode");if("new_job_ready"===c?.status){const t=(c.jobs||[]).filter(n=>e[n.id]).map(e=>({id:e.id,qty:S(e.quantity),answers:{}}));if(t.length)return h(t),r.description+=(r.description?" | ":"")+n,x(c.assistantMessage||"I have added that additional job to the same visit."),f(),r.stage="questions",b(),I(),void H(r.aiOnline?"Live AI connected":"Guided survey mode")}if("job_correction"===c?.status){const e=Array.isArray(c.removeJobIds)?c.removeJobIds:[];return e.length&&(r.jobs=r.jobs.filter(n=>!e.includes(n.id))),x(c.assistantMessage||"I have corrected the job list. Tell me what you would like help with instead."),r.jobs.length?(f(),r.stage="questions",b()):(r.stage="description",r.queue=[],r.current=null,k("What needs doing?","Describe the repair, fitting or assembly job")),void I()}if("clarify"===c?.status)return x(c.assistantMessage||"I just need that answer a little more clearly before I continue."),x(c.nextQuestionText||t.label),v(t),c.clarificationOptions?.length&&j(c.clarificationOptions),void H(r.aiOnline?"Live AI connected":"Guided survey mode");if("unsafe"===c?.status&&(c.warning?x(c.warning,"warning"):x(c.assistantMessage||"Please make the area safe and arrange the appropriate qualified assessment before continuing.","warning"),!c.normalizedValue))return x(c.nextQuestionText||t.label),void v(t);c?.normalizedValue&&(i=c.normalizedValue);if(function(e,n,t){if("job"===e.scope){const t=r.jobs.find(n=>n.id===e.jobId);t&&(t.answers[e.id]=n,"quantity"===e.id&&(t.qty=S(n)))}else r.common[e.id]=n,r.common[`${e.id}Label`]=t}(t,i,o),"moreJobs"===t.id&&"yes"===i)return x(c?.assistantMessage||"Of course. Describe the additional job or jobs."),r.stage="addJob",k("What else needs doing?","Describe the additional work"),w([]),void I();r.questionIndex+=1,r.current=r.queue[r.questionIndex]||null,c?.assistantMessage&&x(c.assistantMessage);r.current?(x(c?.nextQuestionText||r.current.label),v(r.current)):q();I(),H(r.aiOnline?"Live AI connected":"Guided survey mode")}(i)}catch(e){console.error(e),x("I could not process that answer. Please try again or choose one of the options below.")}finally{A(!1)}}}async function p(n,t,i="",o=!1){$("Understanding what you need…");let a=null;try{a=await O({action:"start",description:n,clarificationHistory:r.pendingClarifications,clarificationAnswer:i,existingJobs:t?r.jobs.map(e=>({id:e.id,quantity:e.qty,answers:e.answers})):[],catalogue:m(),history:r.history,session:r.session}),r.aiOnline=!0}catch(e){console.error(e),r.aiOnline=!1}if("meta"===a?.status||"off_topic"===a?.status)return x(a.assistantMessage||s),function(e){if(e&&r.current)return void v(r.current);if("clarify-primary"===r.stage)return k(r.pendingQuestion||"Could you tell me more about the job?","Type your answer"),void j(r.pendingOptions);if("addJob"===r.stage)return void k("What else needs doing?","Describe the additional work");k("What needs doing?","Describe the repair, fitting or assembly job")}(o),void H(r.aiOnline?"Live AI connected":"Guided survey mode");if("clarify"===a?.status||"service_limit"===a?.status)return r.pendingDescription=n,r.pendingAppend=t,i&&(r.pendingClarifications.push(i),r.pendingClarifications=r.pendingClarifications.slice(-10)),r.pendingQuestion=a.clarificationQuestion||"Could you tell me a little more about the job?",r.pendingOptions=Array.isArray(a.clarificationOptions)?a.clarificationOptions:[],r.stage=o?"clarify-interrupt":"clarify-primary",x(a.assistantMessage||"Of course. I just need a little more information."),k(r.pendingQuestion,"Type your answer"),j(r.pendingOptions),H(r.aiOnline?"Live AI connected":"Guided survey mode"),void I();let l=[];if(a&&Array.isArray(a.jobs)&&(l=a.jobs.filter(n=>e[n.id]).map(e=>({id:e.id,qty:S(e.quantity),answers:{}}))),l.length||r.aiOnline||(l=function(n){const t=n.toLowerCase(),i=[];for(const n of Object.values(e)){let e=0;for(const i of[n.name,...n.aliases||[]])t.includes(i.toLowerCase())&&(e+=i.length+8);e&&i.push([e,n.id])}return i.sort((e,n)=>n[0]-e[0]),[...new Set(i.slice(0,10).map(e=>e[1]))]}([n,...r.pendingClarifications,i].filter(Boolean).join(" ")).map(e=>({id:e,qty:1,answers:{}}))),!l.length)return r.pendingDescription=n,r.pendingAppend=t,i&&r.pendingClarifications.push(i),r.pendingClarifications=r.pendingClarifications.slice(-10),r.pendingQuestion=function(e){const n=String(e||"").toLowerCase();if(n.includes("tap"))return"Is the tap dripping from the spout, leaking around the base or underneath, stiff to operate, damaged, or being replaced?";if(n.includes("tv"))return"Are you looking to buy a TV, have a TV mounted on the wall, or deal with a TV fault?";if(n.includes("light"))return"Is there a fault with the light, or would you like an existing light fitting replaced?";if(n.includes("door"))return"Is the door sticking, not closing, or is the problem with the handle, hinges or lock?";if(n.includes("wardrobe")||n.includes("furniture"))return"Does it need assembling, dismantling, securing, adjusting or repairing?";return"What is happening, or what would you like repaired, fitted, assembled or replaced?"}(n),r.pendingOptions=[],r.stage=o?"clarify-interrupt":"clarify-primary",x("I need a little more detail before I add that to the estimate."),k(r.pendingQuestion,"Describe the problem or the work required"),void I();const d=[n,...r.pendingClarifications,i].filter(Boolean).join(" | ");g(),t?(h(l),r.description+=(r.description?" | ":"")+d):(r.jobs=l,r.description=d),x(a?.assistantMessage||`I have added ${1===l.length?"that job":"those jobs"}. I will now ask the details needed for the estimate.`),"unsafe"===a?.status&&x("Please make the area safe and arrange the appropriate qualified assessment before anyone attempts normal repair work.","warning"),f(),r.stage="questions",b(),I(),H(r.aiOnline?"Live AI connected":"Guided survey mode")}function m(){return Object.values(e).map(e=>({id:e.id,name:e.name,aliases:Array.isArray(e.aliases)?e.aliases:[],electrical:Boolean(e.electrical),specialistReview:Boolean(e.specialistReview)}))}function g(){r.pendingDescription="",r.pendingAppend=!1,r.pendingClarifications=[],r.pendingQuestion="",r.pendingOptions=[]}function h(e){for(const n of e){const e=r.jobs.find(e=>e.id===n.id);e?e.qty+=n.qty:r.jobs.push(n)}}function f(){const t=[];for(const i of r.jobs){const o=e[i.id];if(o)for(const e of o.questions||[]){if(l.has(e))continue;if(void 0!==i.answers[e])continue;const s=n[e];s&&t.push({id:e,scope:"job",jobId:i.id,label:y(s.label,o.name,e),type:s.type||"choice",options:s.options||null,min:s.min,max:s.max,placeholder:"quantity"===e?"Enter a number":""})}}for(const e of d)"postcode"===e.id&&r.common.postcode||void 0===r.common[e.id]&&t.push({...e});r.queue=t,r.questionIndex=0,r.current=t[0]||null}function y(e,n,t){return"quantity"===t?`How many are needed for “${n}”?`:`${e} — ${n}`}function b(){r.current?(x(r.current.label),v(r.current)):q()}function v(e){const n="number"===e.type,t="text"===e.type;o("#survey-input").type="text",o("#survey-input").inputMode=n?"numeric":"text",o("#survey-input").placeholder=e.placeholder||(t?"Type your answer":"Type an answer or choose below"),o("#survey-label").textContent=e.label,w(e.options||[]),o("#survey-input").focus()}function w(e){const n=o("#survey-options");n.innerHTML="";for(const[t,i]of e){const e=document.createElement("button");e.type="button",e.className="survey-option",e.textContent=i,e.onclick=()=>{o("#survey-input").value=t,o("#survey-form").requestSubmit()},n.appendChild(e)}}function j(e){w((e||[]).map(e=>[e,e]))}function k(e,n){o("#survey-label").textContent=e,o("#survey-input").placeholder=n,w([]),o("#survey-input").focus()}function q(n){r.stage="complete",r.current=null,r.estimate=function(){let n=0,i=0,o=0,s=!1,a=!1;const l=[];for(const t of r.jobs){const r=e[t.id];if(!r)continue;let d=r.baseMinutes+(Math.max(1,t.qty)-1)*Math.max(20,Math.round(.65*r.baseMinutes)),c=r.materialLow*t.qty,u=r.materialHigh*t.qty;const p=t.answers||{};"restricted"===p.access&&(d*=1.25),"unknown"===p.access&&(d*=1.08),"average"===p.condition&&(d*=1.15),"poor"===p.condition&&(d*=1.4),"unknown"===p.condition&&(d*=1.08),"tiny"===p.area&&(d*=.8),"medium"===p.area&&(d*=1.55),"large"===p.area&&(d*=2.35),"brick"===p.pattern&&(d*=1.15),"complex"===p.pattern&&(d*=1.45),"masonry"!==p.wall&&"stud"!==p.wall||(d+=10*t.qty),"tile"===p.wall&&(d+=25*t.qty),"medium"===p.weight&&(d*=1.12),"heavy"===p.weight&&(d*=1.35),"high"===p.ceiling&&(d*=1.35),"fragile"===p.ceiling&&(d*=1.25),"yes"===p.wallFix&&(d+=20*t.qty),"yes"===p.disposal&&(d+=20,c+=10,u+=40),"business"!==p.supply&&"advice"!==p.supply||(c+=r.suppliedItemLow*t.qty,u+=r.suppliedItemHigh*t.qty),"no"===p.isolation&&(d+=35,s=!0,l.push("Water isolation needs review")),"partial"===p.connections&&(d+=45,s=!0),"no"===p.connections&&(s=!0,l.push("New connections are outside a simple installation estimate")),r.electrical&&(["intermittent","fault"].includes(p.electricalCondition)&&(s=!0),["bathroom","outside"].includes(p.location)&&(s=!0),["tripping","burning"].includes(p.symptoms)&&(a=!0,s=!0)),s=s||r.specialistReview,n+=d,i+=c,o+=u}const d=r.common.access;"tenant"!==d&&"concierge"!==d||(n+=15);"unknown"===d&&(n+=10);n=Math.max(45,5*Math.round(.9*n/5));const c=function(e){if(e<=60)return t.firstHour;if(e<=240)return Math.max(t.firstHour,t.firstHour+Math.ceil((e-60)/30)*t.additionalHalfHour);return e<=300?t.halfDay:Math.ceil(e/480)*t.fullDay}(n),u=function(e){const n=String(e||"").toUpperCase().replace(/\s/g,"").match(/^(SW\d{1,2}|NW\d{1,2}|W\d{1,2})/);if(!n)return 25;const i=t.bands?.[n[1]];return"core"===i?0:"near"===i?15:30}(r.common.postcode),p=function(e,n){const t=Math.max(1,Math.ceil(n/60));if("private"===e||"permit"===e)return{low:0,high:0};if("paid"===e)return{low:4*t,high:9*t};if("loading"===e)return{low:0,high:4*t};return{low:0,high:7*t}}(r.common.parking,n),m=Math.round(c+i+u+p.low),g=Math.round(c+o+u+p.high);return{minutes:n,labour:c,materialsLow:Math.round(i),materialsHigh:Math.round(o),travel:u,parkingLow:p.low,parkingHigh:p.high,low:m,high:g,review:s,unsafe:a,notes:l}}(),x(n||"That gives me enough information to build the guide estimate. Review the summary and price range on the right."),k("Add a note or use the buttons beside your estimate","The estimate is ready"),o("#survey-input").disabled=!0,o("#survey-send").disabled=!0,o("#survey-final-actions").classList.remove("hidden"),I(),document.querySelector(".live-quote-card").scrollIntoView({behavior:"smooth",block:"start"})}function L(){r.stage="addJob",r.estimate=null,g(),o("#survey-input").disabled=!1,o("#survey-send").disabled=!1,o("#survey-final-actions").classList.add("hidden"),x("What else would you like added to the same visit?"),k("Describe the additional job","For example: also hang a mirror in the hallway")}function I(){const n=o("#live-job-list");r.jobs.length?n.innerHTML=r.jobs.map(n=>`
-            <div class="live-job">
-              <span>${n.qty} ×</span>
-              <strong>${N(e[n.id]?.name||n.id)}</strong>
-              ${e[n.id]?.specialistReview?"<small>Review may be required</small>":""}
-            </div>`).join(""):n.innerHTML='<p class="muted">Your jobs will appear here as they are identified.</p>';const t=[];r.common.postcode&&t.push(["Postcode",r.common.postcode]),r.common.accessLabel&&t.push(["Access",r.common.accessLabel]),r.common.parkingLabel&&t.push(["Parking",r.common.parkingLabel]),r.common.urgencyLabel&&t.push(["Timing",r.common.urgencyLabel]),o("#live-details").innerHTML=t.map(([e,n])=>`
-          <div class="summary-line">
-            <span>${N(e)}</span>
-            <strong>${N(n)}</strong>
-          </div>`).join("");const i=r.estimate,s=o("#live-estimate");return i?i.unsafe?(s.className="live-estimate warning",void(s.innerHTML=`
-        <small>Safety review</small>
-        <strong>Electrician review required</strong>
-        <span>${D(i.minutes)} has been allowed for assessment, but a normal repair price is not promised for unsafe symptoms.</span>`)):(s.className="live-estimate"+(i.review?" warning":""),void(s.innerHTML=`
-      <small>Guide estimate</small>
-      <strong>£${i.low}–£${i.high}</strong>
-      <span>${D(i.minutes)} expected visit time${i.review?" · review before confirmation":""}</span>
+(() => {
+  const JOBS = window.HML_JOBS || {};
+  const QUESTIONS = window.HML_QUESTIONS || {};
+  const CONFIG = window.HML_CONFIG || {};
+  const BASE = window.HML_SITE_BASE || "";
+  const $ = (selector) => document.querySelector(selector);
+
+  const OFF_TOPIC_MESSAGE =
+    "I’m only here to help with Handy-Man London jobs and estimates. Tell me what needs repairing, fitting, assembling or replacing at the property.";
+
+  function newState() {
+    return {
+      stage: "description",
+      description: "",
+      pendingDescription: "",
+      pendingAppend: false,
+      pendingClarifications: [],
+      pendingQuestion: "",
+      pendingOptions: [],
+      jobs: [],
+      queue: [],
+      questionIndex: 0,
+      current: null,
+      common: {},
+      estimate: null,
+      aiOnline: null,
+      session: crypto.randomUUID
+        ? crypto.randomUUID()
+        : String(Date.now()),
+      history: [],
+      quoteReference: makeQuoteReference()
+    };
+  }
+
+  let state = newState();
+
+  const skipPerJob = new Set(["access", "parking", "urgency", "supply"]);
+
+  const commonQuestions = [
+    {
+      id: "moreJobs",
+      scope: "common",
+      label: "Is there anything else you would like done during the same visit?",
+      options: [
+        ["no", "No, that is everything"],
+        ["yes", "Yes, add another job"]
+      ]
+    },
+    {
+      id: "postcode",
+      scope: "common",
+      label: "What is the postcode for the job?",
+      type: "text",
+      placeholder: "For example: SW6 4XX"
+    },
+    {
+      id: "access",
+      scope: "common",
+      label: "How will access to the property work?",
+      options: [
+        ["present", "I will be present"],
+        ["tenant", "Tenant access"],
+        ["concierge", "Concierge or keys"],
+        ["vacant", "Vacant property"],
+        ["unknown", "Not sure yet"]
+      ]
+    },
+    {
+      id: "parking",
+      scope: "common",
+      label: "What parking is available near the property?",
+      options: [
+        ["private", "Private space"],
+        ["permit", "Visitor permit"],
+        ["paid", "Paid street parking"],
+        ["loading", "Loading nearby"],
+        ["unknown", "Not sure"]
+      ]
+    },
+    {
+      id: "urgency",
+      scope: "common",
+      label: "When would you like the work completed?",
+      options: [
+        ["standard", "I am flexible"],
+        ["soon", "Within the next few days"],
+        ["urgent", "Urgent review"]
+      ]
+    }
+  ];
+
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!$("#survey-form")) return;
+
+    $("#survey-form").addEventListener("submit", submitTurn);
+    $("#survey-restart").addEventListener("click", () => reset(true));
+    $("#survey-add-job").addEventListener("click", startAddJob);
+    $("#survey-book").addEventListener("click", saveForBooking);
+    $("#survey-quote")?.addEventListener("click", saveForQuote);
+
+    const params = new URLSearchParams(location.search);
+    const description = params.get("description");
+    const job = params.get("job");
+    const postcode = params.get("postcode");
+
+    if (postcode) {
+      state.common.postcode = postcode.toUpperCase();
+    }
+
+    if (job && JOBS[job]) {
+      state.jobs = [{ id: job, qty: 1, answers: {}, materials: {} }];
+      state.description = JOBS[job].name;
+      prepareQueue();
+      state.stage = "questions";
+      assistant(
+        `I have added “${JOBS[job].name}”. I will ask the details needed to estimate it.`
+      );
+      askCurrent();
+    } else if (description) {
+      $("#survey-input").value = description;
+      setTimeout(() => $("#survey-form").requestSubmit(), 100);
+    }
+
+    updateSummary();
+  });
+
+  function record(role, text) {
+    const clean = String(text || "").trim();
+    if (!clean) return;
+    state.history.push(`${role}: ${clean}`);
+    state.history = state.history.slice(-20);
+  }
+
+  function reset(confirmFirst = false) {
+    if (confirmFirst && !confirm("Start the estimate again?")) return;
+
+    state = newState();
+    $("#survey-chat").innerHTML = "";
+    $("#survey-final-actions").classList.add("hidden");
+    $("#survey-input").disabled = false;
+    $("#survey-send").disabled = false;
+
+    assistant(
+      "Hi. Tell me everything you would like done. You can include several unrelated jobs in one message."
+    );
+    setPrompt(
+      "What needs doing?",
+      "For example: fit two shelves, replace a kitchen tap and adjust a sticking door"
+    );
+    updateSummary();
+  }
+
+  async function submitTurn(event) {
+    event.preventDefault();
+
+    const input = $("#survey-input");
+    const raw = input.value.trim();
+    if (!raw) return;
+
+    input.value = "";
+    disable(true);
+    user(raw);
+
+    try {
+      if (state.stage === "clarify-primary") {
+        await classify(
+          state.pendingDescription,
+          state.pendingAppend,
+          raw,
+          false
+        );
+      } else if (state.stage === "clarify-interrupt") {
+        await classify(
+          state.pendingDescription,
+          true,
+          raw,
+          true
+        );
+      } else if (
+        state.stage === "description" ||
+        state.stage === "addJob"
+      ) {
+        await classify(raw, state.stage === "addJob", "", false);
+      } else if (state.stage === "questions") {
+        await answerQuestion(raw);
+      }
+    } catch (error) {
+      console.error(error);
+      assistant(
+        "I could not process that answer. Please try again or choose one of the options below."
+      );
+    } finally {
+      disable(false);
+    }
+  }
+
+  async function classify(
+    description,
+    append,
+    clarificationAnswer = "",
+    interrupt = false
+  ) {
+    setStatus("Understanding what you need…");
+
+    let result = null;
+
+    try {
+      result = await api({
+        action: "start",
+        description,
+        clarificationHistory: state.pendingClarifications,
+        clarificationAnswer,
+        existingJobs: append
+          ? state.jobs.map((job) => ({
+              id: job.id,
+              quantity: job.qty,
+              answers: job.answers,
+              materials: job.materials || {}
+            }))
+          : [],
+        catalogue: catalogueForApi(),
+        history: state.history,
+        session: state.session
+      });
+      state.aiOnline = true;
+    } catch (error) {
+      console.error(error);
+      state.aiOnline = false;
+    }
+
+    if (result?.status === "meta" || result?.status === "off_topic") {
+      assistant(result.assistantMessage || OFF_TOPIC_MESSAGE);
+      restoreCurrentPrompt(interrupt);
+      setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
+      return;
+    }
+
+    if (
+      result?.status === "clarify" ||
+      result?.status === "service_limit"
+    ) {
+      state.pendingDescription = description;
+      state.pendingAppend = append;
+      if (clarificationAnswer) {
+        state.pendingClarifications.push(clarificationAnswer);
+        state.pendingClarifications = state.pendingClarifications.slice(-10);
+      }
+      state.pendingQuestion =
+        result.clarificationQuestion ||
+        "Could you tell me a little more about the job?";
+      state.pendingOptions = Array.isArray(result.clarificationOptions)
+        ? result.clarificationOptions
+        : [];
+      state.stage = interrupt ? "clarify-interrupt" : "clarify-primary";
+
+      assistant(
+        result.assistantMessage ||
+          "Of course. I just need a little more information."
+      );
+      setPrompt(state.pendingQuestion, "Type your answer");
+      renderTextOptions(state.pendingOptions);
+      setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
+      updateSummary();
+      return;
+    }
+
+    let found = [];
+
+    if (result && Array.isArray(result.jobs)) {
+      found = result.jobs
+        .filter((item) => JOBS[item.id])
+        .map((item) => ({
+          id: item.id,
+          qty: clampQty(item.quantity),
+          answers: {},
+          materials: {}
+        }));
+    }
+
+    if (!found.length && !state.aiOnline) {
+      found = ruleMatch(
+        [description, ...state.pendingClarifications, clarificationAnswer]
+          .filter(Boolean)
+          .join(" ")
+      ).map((id) => ({ id, qty: 1, answers: {}, materials: {} }));
+    }
+
+    if (!found.length) {
+      state.pendingDescription = description;
+      state.pendingAppend = append;
+      if (clarificationAnswer) {
+        state.pendingClarifications.push(clarificationAnswer);
+      }
+      state.pendingClarifications = state.pendingClarifications.slice(-10);
+      state.pendingQuestion = fallbackClarification(description);
+      state.pendingOptions = [];
+      state.stage = interrupt ? "clarify-interrupt" : "clarify-primary";
+
+      assistant("I need a little more detail before I add that to the estimate.");
+      setPrompt(
+        state.pendingQuestion,
+        "Describe the problem or the work required"
+      );
+      updateSummary();
+      return;
+    }
+
+    const combinedDescription = [
+      description,
+      ...state.pendingClarifications,
+      clarificationAnswer
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    clearPending();
+
+    if (append) {
+      mergeJobs(found);
+      state.description +=
+        (state.description ? " | " : "") + combinedDescription;
+    } else {
+      state.jobs = found;
+      state.description = combinedDescription;
+    }
+
+    assistant(
+      result?.assistantMessage ||
+        `I have added ${
+          found.length === 1 ? "that job" : "those jobs"
+        }. I will now ask the details needed for the estimate.`
+    );
+
+    if (result?.status === "unsafe") {
+      assistant(
+        "Please make the area safe and arrange the appropriate qualified assessment before anyone attempts normal repair work.",
+        "warning"
+      );
+    }
+
+    prepareQueue();
+    state.stage = "questions";
+    askCurrent();
+    updateSummary();
+    setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
+  }
+
+  async function answerQuestion(raw) {
+    const question = state.current;
+    if (!question) return;
+
+    let value = raw;
+    let label = raw;
+
+    const selectedOption = (question.options || []).find(
+      ([optionValue, optionLabel]) =>
+        raw === optionValue || raw.toLowerCase() === optionLabel.toLowerCase()
+    );
+
+    if (selectedOption) {
+      value = selectedOption[0];
+      label = selectedOption[1];
+    }
+
+    const next = state.queue[state.questionIndex + 1] || null;
+    const currentJob =
+      question.scope === "job"
+        ? state.jobs.find((job) => job.id === question.jobId)
+        : null;
+
+    let result = null;
+
+    try {
+      result = await api({
+        action: "turn",
+        description: state.description,
+        jobs: state.jobs.map((job) => ({
+          id: job.id,
+          quantity: job.qty,
+          answers: job.answers,
+          materials: job.materials || {}
+        })),
+        currentJob: currentJob
+          ? {
+              id: currentJob.id,
+              name: JOBS[currentJob.id]?.name || currentJob.id,
+              materials: currentJob.materials || {}
+            }
+          : null,
+        question: {
+          id: question.id,
+          label: question.label,
+          options: question.options || []
+        },
+        answer: label,
+        nextQuestion: next
+          ? {
+              id: next.id,
+              label: next.label,
+              options: next.options || []
+            }
+          : null,
+        catalogue: catalogueForApi(),
+        history: state.history,
+        session: state.session
+      });
+      state.aiOnline = true;
+    } catch (error) {
+      console.error(error);
+      state.aiOnline = false;
+    }
+
+    if (result?.status === "meta" || result?.status === "off_topic") {
+      assistant(result.assistantMessage || OFF_TOPIC_MESSAGE);
+      assistant(result.nextQuestionText || question.label);
+      setQuestionInput(question);
+      setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
+      return;
+    }
+
+    if (result?.status === "new_job_clarify") {
+      state.pendingDescription = raw;
+      state.pendingAppend = true;
+      state.pendingClarifications = [];
+      state.pendingQuestion =
+        result.clarificationQuestion ||
+        "Could you tell me a little more about that additional job?";
+      state.pendingOptions = Array.isArray(result.clarificationOptions)
+        ? result.clarificationOptions
+        : [];
+      state.stage = "clarify-interrupt";
+
+      assistant(
+        result.assistantMessage ||
+          "Of course. I just need one detail before I add that job."
+      );
+      setPrompt(state.pendingQuestion, "Type your answer");
+      renderTextOptions(state.pendingOptions);
+      setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
+      return;
+    }
+
+    if (result?.status === "new_job_ready") {
+      const newJobs = (result.jobs || [])
+        .filter((item) => JOBS[item.id])
+        .map((item) => ({
+          id: item.id,
+          qty: clampQty(item.quantity),
+          answers: {},
+          materials: {}
+        }));
+
+      if (newJobs.length) {
+        mergeJobs(newJobs);
+        state.description += (state.description ? " | " : "") + raw;
+        assistant(
+          result.assistantMessage ||
+            "I have added that additional job to the same visit."
+        );
+        prepareQueue();
+        state.stage = "questions";
+        askCurrent();
+        updateSummary();
+        setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
+        return;
+      }
+    }
+
+    if (result?.status === "job_correction") {
+      const removeIds = Array.isArray(result.removeJobIds)
+        ? result.removeJobIds
+        : [];
+
+      if (removeIds.length) {
+        state.jobs = state.jobs.filter((job) => !removeIds.includes(job.id));
+      }
+
+      assistant(
+        result.assistantMessage ||
+          "I have corrected the job list. Tell me what you would like help with instead."
+      );
+
+      if (!state.jobs.length) {
+        state.stage = "description";
+        state.queue = [];
+        state.current = null;
+        setPrompt(
+          "What needs doing?",
+          "Describe the repair, fitting or assembly job"
+        );
+      } else {
+        prepareQueue();
+        state.stage = "questions";
+        askCurrent();
+      }
+
+      updateSummary();
+      return;
+    }
+
+    if (result?.status === "clarify") {
+      assistant(
+        result.assistantMessage ||
+          "I just need that answer a little more clearly before I continue."
+      );
+      assistant(result.nextQuestionText || question.label);
+      setQuestionInput(question);
+      if (result.clarificationOptions?.length) {
+        renderTextOptions(result.clarificationOptions);
+      }
+      setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
+      return;
+    }
+
+    if (result?.status === "unsafe") {
+      if (result.warning) {
+        assistant(result.warning, "warning");
+      } else {
+        assistant(
+          result.assistantMessage ||
+            "Please make the area safe and arrange the appropriate qualified assessment before continuing.",
+          "warning"
+        );
+      }
+
+      if (!result.normalizedValue) {
+        assistant(result.nextQuestionText || question.label);
+        setQuestionInput(question);
+        return;
+      }
+    }
+
+    if (result?.normalizedValue) {
+      value = result.normalizedValue;
+    }
+
+    storeAnswer(question, value, label);
+
+    if (question.id === "moreJobs" && value === "yes") {
+      assistant(
+        result?.assistantMessage ||
+          "Of course. Describe the additional job or jobs."
+      );
+      state.stage = "addJob";
+      setPrompt("What else needs doing?", "Describe the additional work");
+      renderOptions([]);
+      updateSummary();
+      return;
+    }
+
+    if (result?.assistantMessage) assistant(result.assistantMessage);
+
+    prepareQueue();
+    state.stage = "questions";
+
+    if (state.current) {
+      assistant(state.current.label);
+      setQuestionInput(state.current);
+    } else {
+      finishSurvey();
+    }
+
+    updateSummary();
+    setMode(state.aiOnline ? "Live AI connected" : "Guided survey mode");
+  }
+
+  function catalogueForApi() {
+    return Object.values(JOBS).map((job) => ({
+      id: job.id,
+      name: job.name,
+      aliases: Array.isArray(job.aliases) ? job.aliases : [],
+      electrical: Boolean(job.electrical),
+      specialistReview: Boolean(job.specialistReview)
+    }));
+  }
+
+  function restoreCurrentPrompt(interrupt) {
+    if (interrupt && state.current) {
+      setQuestionInput(state.current);
+      return;
+    }
+
+    if (state.stage === "clarify-primary") {
+      setPrompt(
+        state.pendingQuestion || "Could you tell me more about the job?",
+        "Type your answer"
+      );
+      renderTextOptions(state.pendingOptions);
+      return;
+    }
+
+    if (state.stage === "addJob") {
+      setPrompt("What else needs doing?", "Describe the additional work");
+      return;
+    }
+
+    setPrompt(
+      "What needs doing?",
+      "Describe the repair, fitting or assembly job"
+    );
+  }
+
+  function clearPending() {
+    state.pendingDescription = "";
+    state.pendingAppend = false;
+    state.pendingClarifications = [];
+    state.pendingQuestion = "";
+    state.pendingOptions = [];
+  }
+
+  function mergeJobs(rows) {
+    for (const row of rows) {
+      const existing = state.jobs.find((job) => job.id === row.id);
+      if (existing) {
+        existing.qty += row.qty;
+        existing.materials = existing.materials || {};
+      } else {
+        row.materials = row.materials || {};
+        state.jobs.push(row);
+      }
+    }
+  }
+
+  function ruleMatch(text) {
+    const lower = text.toLowerCase();
+    const scores = [];
+
+    for (const job of Object.values(JOBS)) {
+      let score = 0;
+      for (const alias of [job.name, ...(job.aliases || [])]) {
+        if (lower.includes(alias.toLowerCase())) {
+          score += alias.length + 8;
+        }
+      }
+      if (score) scores.push([score, job.id]);
+    }
+
+    scores.sort((a, b) => b[0] - a[0]);
+    return [...new Set(scores.slice(0, 10).map((item) => item[1]))];
+  }
+
+  function fallbackClarification(text) {
+    const lower = String(text || "").toLowerCase();
+
+    if (lower.includes("tap")) {
+      return "Is the tap dripping from the spout, leaking around the base or underneath, stiff to operate, damaged, or being replaced?";
+    }
+
+    if (lower.includes("tv")) {
+      return "Are you looking to buy a TV, have a TV mounted on the wall, or deal with a TV fault?";
+    }
+
+    if (lower.includes("light")) {
+      return "Is there a fault with the light, or would you like an existing light fitting replaced?";
+    }
+
+    if (lower.includes("door")) {
+      return "Is the door sticking, not closing, or is the problem with the handle, hinges or lock?";
+    }
+
+    if (lower.includes("wardrobe") || lower.includes("furniture")) {
+      return "Does it need assembling, dismantling, securing, adjusting or repairing?";
+    }
+
+    return "What is happening, or what would you like repaired, fitted, assembled or replaced?";
+  }
+
+  function prepareQueue() {
+    const queue = [];
+
+    for (const row of state.jobs) {
+      const job = JOBS[row.id];
+      if (!job) continue;
+      row.materials = row.materials || {};
+
+      for (const key of job.questions || []) {
+        if (skipPerJob.has(key)) continue;
+        if (row.answers[key] !== undefined) continue;
+
+        const definition = QUESTIONS[key];
+        if (!definition) continue;
+
+        queue.push({
+          id: key,
+          scope: "job",
+          jobId: row.id,
+          label: personalise(definition.label, job.name, key),
+          type: definition.type || "choice",
+          options: definition.options || null,
+          min: definition.min,
+          max: definition.max,
+          placeholder: key === "quantity" ? "Enter a number" : ""
+        });
+      }
+
+      queue.push(...buildMaterialQuestions(row, job));
+    }
+
+    for (const commonQuestion of commonQuestions) {
+      if (commonQuestion.id === "postcode" && state.common.postcode) continue;
+      if (state.common[commonQuestion.id] !== undefined) continue;
+      queue.push({ ...commonQuestion });
+    }
+
+    state.queue = queue;
+    state.questionIndex = 0;
+    state.current = queue[0] || null;
+  }
+
+  function needsMainItem(job) {
+    return Boolean(
+      (job.questions || []).includes("supply") ||
+      Number(job.suppliedItemHigh || 0) > 0
+    );
+  }
+
+  function buildMaterialQuestions(row, job) {
+    if (!needsMainItem(job)) return [];
+
+    const material = row.materials || (row.materials = {});
+    const questions = [];
+    const add = (id, label, type = "text", options = null, placeholder = "") => {
+      if (material[id] !== undefined) return;
+      questions.push({
+        id,
+        scope: "material",
+        jobId: row.id,
+        label: `${label} — ${job.name}`,
+        type,
+        options,
+        placeholder
+      });
+    };
+
+    add(
+      "source",
+      "How will the main item be supplied?",
+      "choice",
+      [
+        ["owned", "I already have the item"],
+        ["customer_selected", "I have chosen it and will buy it"],
+        ["business_exact", "Please supply the exact item I choose"],
+        ["business_choose", "Please help choose and supply it"]
+      ]
+    );
+
+    if (!material.source) return questions;
+
+    if (["owned", "customer_selected", "business_exact"].includes(material.source)) {
+      add(
+        "productName",
+        "What is the product name, model or product code?",
+        "text",
+        null,
+        "For example: Grohe Start Edge basin mixer"
+      );
+      add(
+        "productUrl",
+        "Paste the product link, or type skip if you do not have one",
+        "url",
+        null,
+        "https://... or skip"
+      );
+    }
+
+    if (material.source === "business_exact") {
+      add(
+        "unitPrice",
+        "What is the current item price in pounds?",
+        "currency",
+        null,
+        "For example: 89.99"
+      );
+      add(
+        "delivery",
+        "What is the delivery charge in pounds? Type 0 if delivery is free",
+        "currency",
+        null,
+        "For example: 6.99"
+      );
+    }
+
+    if (material.source === "business_choose") {
+      add(
+        "preference",
+        "What finish, colour, size or features would you prefer?",
+        "text",
+        null,
+        "Describe the style and features"
+      );
+      add(
+        "budget",
+        "What is your approximate budget for the item in pounds?",
+        "currency",
+        null,
+        "For example: 100"
+      );
+    }
+
+    if (["owned", "customer_selected", "business_exact"].includes(material.source)) {
+      add(
+        "compatibility",
+        "Has the item been checked as suitable for the existing fitting and location?",
+        "choice",
+        [
+          ["confirmed", "Yes, it is suitable"],
+          ["review", "Please check it before confirming"],
+          ["unknown", "I am not sure"]
+        ]
+      );
+    }
+
+    return questions;
+  }
+
+  function personalise(label, jobName, key) {
+    if (key === "quantity") {
+      return `How many are needed for “${jobName}”?`;
+    }
+    return `${label} — ${jobName}`;
+  }
+
+  function storeAnswer(question, value, label) {
+    if (question.scope === "job") {
+      const row = state.jobs.find((job) => job.id === question.jobId);
+      if (row) {
+        row.answers[question.id] = value;
+        if (question.id === "quantity") row.qty = clampQty(value);
+      }
+      return;
+    }
+
+    if (question.scope === "material") {
+      const row = state.jobs.find((job) => job.id === question.jobId);
+      if (!row) return;
+      row.materials = row.materials || {};
+      let stored = value;
+      if (["unitPrice", "delivery", "budget"].includes(question.id)) {
+        stored = parseMoney(value);
+      }
+      if (question.id === "productUrl" && /^(skip|none|no link)$/i.test(String(value))) {
+        stored = "";
+      }
+      row.materials[question.id] = stored;
+      row.materials[`${question.id}Label`] = label;
+      return;
+    }
+
+    state.common[question.id] = value;
+    state.common[`${question.id}Label`] = label;
+  }
+
+  function askCurrent() {
+    if (!state.current) {
+      finishSurvey();
+      return;
+    }
+
+    assistant(state.current.label);
+    setQuestionInput(state.current);
+  }
+
+  function setQuestionInput(question) {
+    const isNumber = question.type === "number";
+    const isCurrency = question.type === "currency";
+    const isText = question.type === "text" || question.type === "url";
+
+    $("#survey-input").type = "text";
+    $("#survey-input").inputMode = isNumber ? "numeric" : isCurrency ? "decimal" : "text";
+    $("#survey-input").placeholder =
+      question.placeholder ||
+      (isText ? "Type your answer" : "Type an answer or choose below");
+    $("#survey-label").textContent = question.label;
+    renderOptions(question.options || []);
+    $("#survey-input").focus();
+  }
+
+  function renderOptions(options) {
+    const wrap = $("#survey-options");
+    wrap.innerHTML = "";
+
+    for (const [value, label] of options) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "survey-option";
+      button.textContent = label;
+      button.onclick = () => {
+        $("#survey-input").value = value;
+        $("#survey-form").requestSubmit();
+      };
+      wrap.appendChild(button);
+    }
+  }
+
+  function renderTextOptions(options) {
+    renderOptions((options || []).map((option) => [option, option]));
+  }
+
+  function setPrompt(label, placeholder) {
+    $("#survey-label").textContent = label;
+    $("#survey-input").placeholder = placeholder;
+    renderOptions([]);
+    $("#survey-input").focus();
+  }
+
+  function finishSurvey(message) {
+    state.stage = "complete";
+    state.current = null;
+    state.estimate = calculateEstimate();
+
+    const completionMessage = state.estimate.fixedReady
+      ? "That gives me enough information to build a fixed itemised quote. Review the selected product and total on the right."
+      : state.estimate.review
+      ? "I have built the itemised estimate, but one or more details need checking before the price can be fixed."
+      : "That gives me enough information to build the guide estimate. Review the itemised price range on the right.";
+
+    assistant(message || completionMessage);
+
+    setPrompt(
+      "Add a note or use the buttons beside your estimate",
+      "The estimate is ready"
+    );
+    $("#survey-input").disabled = true;
+    $("#survey-send").disabled = true;
+    $("#survey-final-actions").classList.remove("hidden");
+    $("#survey-quote")?.classList.remove("hidden");
+    updateSummary();
+
+    document
+      .querySelector(".live-quote-card")
+      .scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function startAddJob() {
+    state.stage = "addJob";
+    state.estimate = null;
+    clearPending();
+    $("#survey-input").disabled = false;
+    $("#survey-send").disabled = false;
+    $("#survey-final-actions").classList.add("hidden");
+    assistant("What else would you like added to the same visit?");
+    setPrompt(
+      "Describe the additional job",
+      "For example: also hang a mirror in the hallway"
+    );
+  }
+
+  function calculateEstimate() {
+    let minutes = 0;
+    let consumablesLow = 0;
+    let consumablesHigh = 0;
+    let suppliedItemsLow = 0;
+    let suppliedItemsHigh = 0;
+    let deliveryLow = 0;
+    let deliveryHigh = 0;
+    let handlingLow = 0;
+    let handlingHigh = 0;
+    let review = false;
+    let unsafe = false;
+    let fixedReady = true;
+    const notes = [];
+    const materialLines = [];
+
+    for (const row of state.jobs) {
+      const job = JOBS[row.id];
+      if (!job) continue;
+
+      let jobMinutes =
+        job.baseMinutes +
+        (Math.max(1, row.qty) - 1) *
+          Math.max(20, Math.round(job.baseMinutes * 0.65));
+      let jobConsumablesLow = Number(job.materialLow || 0) * row.qty;
+      let jobConsumablesHigh = Number(job.materialHigh || 0) * row.qty;
+      const answers = row.answers || {};
+      const material = row.materials || {};
+
+      if (answers.access === "restricted") jobMinutes *= 1.25;
+      if (answers.access === "unknown") jobMinutes *= 1.08;
+      if (answers.condition === "average") jobMinutes *= 1.15;
+      if (answers.condition === "poor") jobMinutes *= 1.4;
+      if (answers.condition === "unknown") jobMinutes *= 1.08;
+      if (answers.area === "tiny") jobMinutes *= 0.8;
+      if (answers.area === "medium") jobMinutes *= 1.55;
+      if (answers.area === "large") jobMinutes *= 2.35;
+      if (answers.pattern === "brick") jobMinutes *= 1.15;
+      if (answers.pattern === "complex") jobMinutes *= 1.45;
+      if (answers.wall === "masonry" || answers.wall === "stud") jobMinutes += 10 * row.qty;
+      if (answers.wall === "tile") jobMinutes += 25 * row.qty;
+      if (answers.weight === "medium") jobMinutes *= 1.12;
+      if (answers.weight === "heavy") jobMinutes *= 1.35;
+      if (answers.ceiling === "high") jobMinutes *= 1.35;
+      if (answers.ceiling === "fragile") jobMinutes *= 1.25;
+      if (answers.wallFix === "yes") jobMinutes += 20 * row.qty;
+
+      if (answers.disposal === "yes") {
+        jobMinutes += 20;
+        jobConsumablesLow += 10;
+        jobConsumablesHigh += 40;
+      }
+
+      if (answers.isolation === "no") {
+        jobMinutes += 35;
+        review = true;
+        fixedReady = false;
+        notes.push("Water isolation needs review");
+      }
+      if (answers.connections === "partial") {
+        jobMinutes += 45;
+        review = true;
+        fixedReady = false;
+      }
+      if (answers.connections === "no") {
+        review = true;
+        fixedReady = false;
+        notes.push("New connections are outside a simple installation quote");
+      }
+
+      if (job.electrical) {
+        if (["intermittent", "fault"].includes(answers.electricalCondition)) {
+          review = true;
+          fixedReady = false;
+        }
+        if (["bathroom", "outside"].includes(answers.location)) {
+          review = true;
+          fixedReady = false;
+        }
+        if (["tripping", "burning"].includes(answers.symptoms)) {
+          unsafe = true;
+          review = true;
+          fixedReady = false;
+        }
+      }
+
+      if (Object.values(answers).includes("unknown")) fixedReady = false;
+      if (job.specialistReview) {
+        review = true;
+        fixedReady = false;
+      }
+
+      if (needsMainItem(job)) {
+        const source = material.source;
+        if (!source) fixedReady = false;
+
+        if (source === "owned" || source === "customer_selected") {
+          if (!material.productName || material.compatibility !== "confirmed") {
+            fixedReady = false;
+          }
+          materialLines.push({
+            jobId: row.id,
+            source,
+            name: material.productName || "Customer-supplied item",
+            url: material.productUrl || "",
+            low: 0,
+            high: 0,
+            note: source === "owned" ? "Already owned by customer" : "Customer will purchase separately"
+          });
+        } else if (source === "business_exact") {
+          const itemPrice = Number(material.unitPrice || 0) * row.qty;
+          const delivery = Number(material.delivery || 0);
+          const handling = roundMoney(
+            (itemPrice + delivery) * Number(CONFIG.materialHandlingPercent || 0) / 100
+          );
+          if (!material.productName || itemPrice <= 0 || material.compatibility !== "confirmed") {
+            fixedReady = false;
+          }
+          suppliedItemsLow += itemPrice;
+          suppliedItemsHigh += itemPrice;
+          deliveryLow += delivery;
+          deliveryHigh += delivery;
+          handlingLow += handling;
+          handlingHigh += handling;
+          materialLines.push({
+            jobId: row.id,
+            source,
+            name: material.productName || "Specified item",
+            url: material.productUrl || "",
+            low: itemPrice,
+            high: itemPrice,
+            delivery,
+            handling,
+            note: "Supplied by Handy-Man London"
+          });
+        } else if (source === "business_choose") {
+          const low = Number(job.suppliedItemLow || 0) * row.qty;
+          const high = Number(job.suppliedItemHigh || 0) * row.qty;
+          const handlingRate = Number(CONFIG.materialHandlingPercent || 0) / 100;
+          suppliedItemsLow += low;
+          suppliedItemsHigh += high;
+          handlingLow += roundMoney(low * handlingRate);
+          handlingHigh += roundMoney(high * handlingRate);
+          fixedReady = false;
+          materialLines.push({
+            jobId: row.id,
+            source,
+            name: material.preference || "Item selection required",
+            url: "",
+            low,
+            high,
+            note: material.budget ? `Budget around £${formatMoney(material.budget)}` : "Selection required before fixed quote"
+          });
+        } else if (source !== "not_required") {
+          fixedReady = false;
+        }
+
+        if (["review", "unknown"].includes(material.compatibility)) {
+          review = true;
+          fixedReady = false;
+        }
+      }
+
+      minutes += jobMinutes;
+      consumablesLow += jobConsumablesLow;
+      consumablesHigh += jobConsumablesHigh;
+    }
+
+    const access = state.common.access;
+    if (access === "tenant" || access === "concierge") minutes += 15;
+    if (access === "unknown") {
+      minutes += 10;
+      fixedReady = false;
+    }
+    if (!state.common.postcode || !/^(SW\d{1,2}|NW\d{1,2}|W\d{1,2})/i.test(state.common.postcode.trim())) fixedReady = false;
+    if (!state.common.parking || state.common.parking === "unknown") fixedReady = false;
+
+    minutes = Math.max(45, Math.round((minutes * 0.9) / 5) * 5);
+    const labour = labourCost(minutes);
+    const travel = travelCost(state.common.postcode);
+    const parking = parkingCost(state.common.parking, minutes);
+    const low = roundMoney(
+      labour + consumablesLow + suppliedItemsLow + deliveryLow + handlingLow + travel + parking.low
+    );
+    const high = roundMoney(
+      labour + consumablesHigh + suppliedItemsHigh + deliveryHigh + handlingHigh + travel + parking.high
+    );
+
+    if (unsafe || review) fixedReady = false;
+
+    return {
+      reference: state.quoteReference,
+      minutes,
+      labour,
+      consumablesLow: roundMoney(consumablesLow),
+      consumablesHigh: roundMoney(consumablesHigh),
+      suppliedItemsLow: roundMoney(suppliedItemsLow),
+      suppliedItemsHigh: roundMoney(suppliedItemsHigh),
+      deliveryLow: roundMoney(deliveryLow),
+      deliveryHigh: roundMoney(deliveryHigh),
+      handlingLow: roundMoney(handlingLow),
+      handlingHigh: roundMoney(handlingHigh),
+      materialsLow: roundMoney(consumablesLow + suppliedItemsLow + deliveryLow + handlingLow),
+      materialsHigh: roundMoney(consumablesHigh + suppliedItemsHigh + deliveryHigh + handlingHigh),
+      travel,
+      parkingLow: parking.low,
+      parkingHigh: parking.high,
+      low,
+      high,
+      fixedTotal: fixedReady ? high : null,
+      fixedReady,
+      status: unsafe ? "unsafe" : review ? "review" : fixedReady ? "fixed" : "guide",
+      review,
+      unsafe,
+      notes,
+      materialLines
+    };
+  }
+
+  function labourCost(minutes) {
+    if (minutes <= 60) return CONFIG.firstHour;
+    if (minutes <= 240) {
+      return Math.max(
+        CONFIG.firstHour,
+        CONFIG.firstHour +
+          Math.ceil((minutes - 60) / 30) * CONFIG.additionalHalfHour
+      );
+    }
+    if (minutes <= 300) return CONFIG.halfDay;
+    return Math.ceil(minutes / 480) * CONFIG.fullDay;
+  }
+
+  function travelCost(rawPostcode) {
+    const match = String(rawPostcode || "")
+      .toUpperCase()
+      .replace(/\s/g, "")
+      .match(/^(SW\d{1,2}|NW\d{1,2}|W\d{1,2})/);
+
+    if (!match) return 25;
+
+    const band = CONFIG.bands?.[match[1]];
+    return band === "core" ? 0 : band === "near" ? 15 : 30;
+  }
+
+  function parkingCost(value, minutes) {
+    const hours = Math.max(1, Math.ceil(minutes / 60));
+
+    if (value === "private" || value === "permit") {
+      return { low: 0, high: 0 };
+    }
+    if (value === "paid") {
+      return { low: hours * 4, high: hours * 9 };
+    }
+    if (value === "loading") {
+      return { low: 0, high: hours * 4 };
+    }
+    return { low: 0, high: hours * 7 };
+  }
+
+  function updateSummary() {
+    const list = $("#live-job-list");
+
+    if (!state.jobs.length) {
+      list.innerHTML = '<p class="muted">Your jobs will appear here as they are identified.</p>';
+    } else {
+      list.innerHTML = state.jobs.map((row) => {
+        const job = JOBS[row.id];
+        const material = row.materials || {};
+        const materialText = materialSummary(material);
+        return `
+          <div class="live-job">
+            <span>${row.qty} ×</span>
+            <strong>${escapeHtml(job?.name || row.id)}</strong>
+            ${job?.specialistReview ? "<small>Review may be required</small>" : ""}
+            ${materialText ? `<small class="material-note">${escapeHtml(materialText)}</small>` : ""}
+          </div>`;
+      }).join("");
+    }
+
+    const materialWrap = $("#live-material-list");
+    if (materialWrap) {
+      const rows = state.jobs
+        .filter((row) => Object.keys(row.materials || {}).length)
+        .map((row) => {
+          const material = row.materials || {};
+          const name = material.productName || material.preference || "Material details being collected";
+          const link = material.productUrl
+            ? `<a href="${escapeAttribute(material.productUrl)}" target="_blank" rel="noopener">View item</a>`
+            : "";
+          return `<div class="material-summary-row"><strong>${escapeHtml(JOBS[row.id]?.name || row.id)}</strong><span>${escapeHtml(name)}</span>${link}</div>`;
+        });
+      materialWrap.innerHTML = rows.length
+        ? `<h3>Items and materials</h3>${rows.join("")}`
+        : "";
+    }
+
+    const details = [];
+    if (state.common.postcode) details.push(["Postcode", state.common.postcode]);
+    if (state.common.accessLabel) details.push(["Access", state.common.accessLabel]);
+    if (state.common.parkingLabel) details.push(["Parking", state.common.parkingLabel]);
+    if (state.common.urgencyLabel) details.push(["Timing", state.common.urgencyLabel]);
+
+    $("#live-details").innerHTML = details.map(([name, value]) => `
+      <div class="summary-line"><span>${escapeHtml(name)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
+
+    const estimate = state.estimate;
+    const box = $("#live-estimate");
+    const quoteButton = $("#survey-quote");
+
+    if (!estimate) {
+      box.className = "live-estimate";
+      box.innerHTML = "<small>Guide estimate</small><strong>Not calculated yet</strong><span>Complete the questions to build the estimate.</span>";
+      if (quoteButton) quoteButton.textContent = "Review quote";
+      return;
+    }
+
+    if (estimate.unsafe) {
+      box.className = "live-estimate warning";
+      box.innerHTML = `<small>Safety review</small><strong>Specialist assessment required</strong><span>${formatTime(estimate.minutes)} allowed for assessment. Online payment is not available for unsafe symptoms.</span>`;
+      if (quoteButton) quoteButton.textContent = "Review safety notes";
+      return;
+    }
+
+    const statusLabel = estimate.fixedReady
+      ? "Fixed quote ready"
+      : estimate.review
+      ? "Review required"
+      : "Guide estimate";
+    const totalText = estimate.fixedReady
+      ? `£${formatMoney(estimate.fixedTotal)}`
+      : `£${formatMoney(estimate.low)}–£${formatMoney(estimate.high)}`;
+
+    box.className = "live-estimate" + (estimate.review ? " warning" : estimate.fixedReady ? " fixed" : "");
+    box.innerHTML = `
+      <small>${statusLabel} · ${escapeHtml(estimate.reference)}</small>
+      <strong>${totalText}</strong>
+      <span>${formatTime(estimate.minutes)} expected visit time${estimate.review ? " · checked before confirmation" : ""}</span>
       <div class="estimate-breakdown">
-        <span>Labour <b>£${i.labour}</b></span>
-        <span>Materials <b>£${i.materialsLow}–£${i.materialsHigh}</b></span>
-        <span>Travel and parking <b>£${i.travel+i.parkingLow}–£${i.travel+i.parkingHigh}</b></span>
-      </div>`)):(s.className="live-estimate",void(s.innerHTML="<small>Guide estimate</small><strong>Not calculated yet</strong><span>Complete the questions to build the estimate.</span>"))}function M(){r.estimate&&(localStorage.setItem("hmlBookingDraft",JSON.stringify({description:r.jobs.map(n=>`${n.qty} × ${e[n.id]?.name||n.id}`).join("; ")+(r.description?`. Original description: ${r.description}`:""),jobs:r.jobs,postcode:r.common.postcode||"",parking:r.common.parking||"unknown",access:r.common.access||"",estimate:r.estimate,answers:{common:r.common,jobs:r.jobs},createdAt:(new Date).toISOString()})),location.href=i+"/booking.html")}async function O(e){const n=t.aiApi||"/api/ai-survey",o=/^https?:\/\//i.test(n)?n:i+n,s=await fetch(o,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(e)}),a=await s.json().catch(()=>({}));if(!s.ok)throw new Error(a.error||"AI unavailable");return a}function x(e,n=""){const t=document.createElement("div");t.className="chat-bubble assistant"+(n?` ${n}`:""),t.innerHTML=`<p>${N(e)}</p>`,o("#survey-chat").appendChild(t),c("Assistant",e),T()}function C(e){if(r.current?.options){const n=r.current.options.find(n=>n[0]===e);if(n)return n[1]}return e}function T(){const e=o("#survey-chat");e.scrollTop=e.scrollHeight}function A(e){const n="complete"===r.stage;o("#survey-send").disabled=e||n,o("#survey-input").disabled=e||n,$(e?"Working…":n?"Estimate complete":"Answer in your own words or choose an option.")}function $(e){o("#survey-status").textContent=e}function H(e){o("#ai-mode").textContent=e}function S(e){const n=parseInt(e,10);return Number.isFinite(n)?Math.max(1,Math.min(30,n)):1}function D(e){if(e<60)return`${e} minutes`;const n=Math.floor(e/60),t=e%60;return`${n} hr${1===n?"":"s"}${t?` ${t} min`:""}`}function N(e){return String(e??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[e]))}document.addEventListener("DOMContentLoaded",()=>{if(!o("#survey-form"))return;o("#survey-form").addEventListener("submit",u),o("#survey-restart").addEventListener("click",()=>function(e=!1){if(e&&!confirm("Start the estimate again?"))return;r=a(),o("#survey-chat").innerHTML="",o("#survey-final-actions").classList.add("hidden"),o("#survey-input").disabled=!1,o("#survey-send").disabled=!1,x("Hi. Tell me everything you would like done. You can include several unrelated jobs in one message."),k("What needs doing?","For example: fit two shelves, replace a kitchen tap and adjust a sticking door"),I()}(!0)),o("#survey-add-job").addEventListener("click",L),o("#survey-book").addEventListener("click",M);const n=new URLSearchParams(location.search),t=n.get("description"),i=n.get("job"),s=n.get("postcode");s&&(r.common.postcode=s.toUpperCase()),i&&e[i]?(r.jobs=[{id:i,qty:1,answers:{}}],r.description=e[i].name,f(),r.stage="questions",x(`I have added “${e[i].name}”. I will ask the details needed to estimate it.`),b()):t&&(o("#survey-input").value=t,setTimeout(()=>o("#survey-form").requestSubmit(),100)),I()})})();
+        <span>Labour <b>£${formatMoney(estimate.labour)}</b></span>
+        <span>Consumables <b>£${formatMoney(estimate.consumablesLow)}–£${formatMoney(estimate.consumablesHigh)}</b></span>
+        <span>Supplied items <b>£${formatMoney(estimate.suppliedItemsLow)}–£${formatMoney(estimate.suppliedItemsHigh)}</b></span>
+        <span>Delivery and handling <b>£${formatMoney(estimate.deliveryLow + estimate.handlingLow)}–£${formatMoney(estimate.deliveryHigh + estimate.handlingHigh)}</b></span>
+        <span>Travel and parking <b>£${formatMoney(estimate.travel + estimate.parkingLow)}–£${formatMoney(estimate.travel + estimate.parkingHigh)}</b></span>
+      </div>`;
+
+    if (quoteButton) {
+      quoteButton.textContent = estimate.fixedReady ? "Review fixed quote" : "Review itemised estimate";
+    }
+  }
+
+  function materialSummary(material) {
+    const labels = {
+      owned: "Customer already has the item",
+      customer_selected: "Customer-selected item",
+      business_exact: "Exact item to be supplied",
+      business_choose: "Item selection required",
+      not_required: "No main item needed"
+    };
+    const base = labels[material.source] || "";
+    return [base, material.productName || material.preference || ""].filter(Boolean).join(" · ");
+  }
+
+  function saveForBooking() {
+    if (!state.estimate) return;
+
+    localStorage.setItem(
+      "hmlBookingDraft",
+      JSON.stringify({
+        description: buildDescription(),
+        jobs: state.jobs,
+        postcode: state.common.postcode || "",
+        parking: state.common.parking || "unknown",
+        access: state.common.access || "",
+        estimate: state.estimate,
+        quoteReference: state.quoteReference,
+        materials: state.jobs.map((job) => ({ id: job.id, materials: job.materials || {} })),
+        answers: {
+          common: state.common,
+          jobs: state.jobs
+        },
+        createdAt: new Date().toISOString()
+      })
+    );
+
+    location.href = BASE + "/booking.html";
+  }
+
+  function saveForQuote() {
+    if (!state.estimate) return;
+    const draft = {
+      reference: state.quoteReference,
+      description: buildDescription(),
+      jobs: state.jobs,
+      common: state.common,
+      estimate: state.estimate,
+      createdAt: new Date().toISOString()
+    };
+    localStorage.setItem("hmlQuoteDraft", JSON.stringify(draft));
+    location.href = BASE + "/quote.html";
+  }
+
+  function buildDescription() {
+    return (
+      state.jobs
+        .map((row) => `${row.qty} × ${JOBS[row.id]?.name || row.id}`)
+        .join("; ") +
+      (state.description
+        ? `. Original description: ${state.description}`
+        : "")
+    );
+  }
+
+  async function api(body) {
+    const endpoint = CONFIG.aiApi || "/api/ai-survey";
+    const url = /^https?:\/\//i.test(endpoint) ? endpoint : BASE + endpoint;
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body)
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.error || "AI unavailable");
+    }
+
+    return data;
+  }
+
+  function assistant(text, type = "") {
+    const element = document.createElement("div");
+    element.className = "chat-bubble assistant" + (type ? ` ${type}` : "");
+    element.innerHTML = `<p>${escapeHtml(text)}</p>`;
+    $("#survey-chat").appendChild(element);
+    record("Assistant", text);
+    scrollChat();
+  }
+
+  function user(text) {
+    const element = document.createElement("div");
+    element.className = "chat-bubble user";
+    element.innerHTML = `<p>${escapeHtml(displayValue(text))}</p>`;
+    $("#survey-chat").appendChild(element);
+    record("Customer", displayValue(text));
+    scrollChat();
+  }
+
+  function displayValue(value) {
+    if (state.current?.options) {
+      const option = state.current.options.find((item) => item[0] === value);
+      if (option) return option[1];
+    }
+    return value;
+  }
+
+  function scrollChat() {
+    const chat = $("#survey-chat");
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function disable(disabled) {
+    const complete = state.stage === "complete";
+    $("#survey-send").disabled = disabled || complete;
+    $("#survey-input").disabled = disabled || complete;
+    setStatus(
+      disabled
+        ? "Working…"
+        : complete
+        ? "Estimate complete"
+        : "Answer in your own words or choose an option."
+    );
+  }
+
+  function setStatus(text) {
+    $("#survey-status").textContent = text;
+  }
+
+  function setMode(text) {
+    $("#ai-mode").textContent = text;
+  }
+
+  function clampQty(value) {
+    const number = parseInt(value, 10);
+    return Number.isFinite(number)
+      ? Math.max(1, Math.min(30, number))
+      : 1;
+  }
+
+  function formatTime(minutes) {
+    if (minutes < 60) return `${minutes} minutes`;
+    const hours = Math.floor(minutes / 60);
+    const remaining = minutes % 60;
+    return `${hours} hr${hours === 1 ? "" : "s"}${
+      remaining ? ` ${remaining} min` : ""
+    }`;
+  }
+
+  function parseMoney(value) {
+    const number = Number(String(value ?? "").replace(/[^0-9.-]/g, ""));
+    return Number.isFinite(number) ? Math.max(0, roundMoney(number)) : 0;
+  }
+
+  function roundMoney(value) {
+    return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+  }
+
+  function formatMoney(value) {
+    const number = Number(value || 0);
+    return Number.isInteger(number) ? String(number) : number.toFixed(2);
+  }
+
+  function makeQuoteReference() {
+    const date = new Date();
+    const part = `${String(date.getFullYear()).slice(-2)}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+    const random = Math.random().toString(36).slice(2, 6).toUpperCase();
+    return `HML-${part}-${random}`;
+  }
+
+  function escapeAttribute(value) {
+    const raw = String(value || "").trim();
+    if (!/^https?:\/\//i.test(raw)) return "#";
+    return escapeHtml(raw);
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      }[character])
+    );
+  }
+})();
